@@ -1,4 +1,0 @@
-# CFD-Lite — public engineering
-Use current repository state and the active stage contract as context. Keep PRs small, test changes narrowly, and record evidence rather than promises. Initial documentation can be committed directly to main. Runtime changes use isolated feature branches; merge only after required checks and stage gates are satisfied. If a hardware acceptance gate remains, report it explicitly.
-
-Prefer local reproducible checks and minimal CI. No heavyweight full regression by default; don't create workflows just to test Markdown. Do not treat a green unrelated check as evidence. Keep dependencies/version and build instructions explicit when introduced. Avoid expensive artifacts; target small assets and bundles. Personal information and private planning do not belong in this repository or its build.
