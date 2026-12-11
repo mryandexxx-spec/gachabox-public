@@ -25,9 +25,9 @@ export function createView(canvas){
  function resize(){const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),aspect=w/h,e=cameraExtent(aspect);renderer.setSize(w,h,false);camera.left=-e*aspect;camera.right=e*aspect;camera.top=e;camera.bottom=-e;camera.updateProjectionMatrix();}
  function remove(m){scene.remove(m);m.traverse(n=>{if(n.isMesh){n.geometry.dispose();n.material.dispose();}});}
  resize();
- return {resize,inspect(){return Object.fromEntries([...meshes].map(([id,m])=>[id,{x:m.position.x,y:m.position.y,z:m.position.z}]));},setAngle(top){const p=top?TOP_CAMERA:CAMERA;camera.position.set(...p.position);camera.lookAt(...p.target);},render(items,phase='idle'){const live=new Set(items.map(i=>i.id));for(const [id,m] of meshes)if(!live.has(id)){remove(m);meshes.delete(id);}
+ return {resize,inspect(){return Object.fromEntries([...meshes].map(([id,m])=>[id,{x:m.position.x,y:m.position.y,z:m.position.z}]));},setAngle(top){const p=top?TOP_CAMERA:CAMERA;camera.position.set(...p.position);camera.lookAt(...p.target);},aimVisible(){return aim.visible;},render(items,phase='idle',aimEnabled=false){const live=new Set(items.map(i=>i.id));for(const [id,m] of meshes)if(!live.has(id)){remove(m);meshes.delete(id);}
   for(const i of items){const m=meshes.get(i.id)||make(i),p=i.position,q=i.rotation;m.position.set(p.x,p.y,p.z);m.quaternion.set(q.x,q.y,q.z,q.w);
-   if(i.id==='head'){const top=2.30,h=Math.max(.035,top-p.y-.08);cable.scale.y=h;cable.position.set(p.x,top-h/2,p.z);carriage.position.x=p.x;aim.position.x=p.x;aim.position.z=p.z;aim.visible=phase==='idle';}}
+   if(i.id==='head'){const top=2.30,h=Math.max(.035,top-p.y-.08);cable.scale.y=h;cable.position.set(p.x,top-h/2,p.z);carriage.position.x=p.x;aim.position.x=p.x;aim.position.z=p.z;aim.visible=aimEnabled&&phase==='idle';}}
   renderer.render(scene,camera);
  },dispose(){for(const m of meshes.values())remove(m);[decor,cable,carriage,aim].forEach(remove);renderer.dispose();}};
 }

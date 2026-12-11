@@ -1,10 +1,10 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 
 export const DT=1/60;
-export const LIMITS=Object.freeze({minX:-.28,maxX:1.10,minZ:-.66,maxZ:.66});
 export const CENTER=Object.freeze({x:.40,z:0});
 export const RECEIVER=Object.freeze({minX:-1.50,maxX:-.68,minZ:-1.05,maxZ:1.05,maxY:.55});
-const HOME_Y=2.08, LOW_Y=.60, OPEN=.55, CLOSED=.31, RECEIVE_X=-1.08;
+export const OPEN_RADIUS=.43;
+const HOME_Y=2.08, LOW_Y=.60, OPEN=OPEN_RADIUS, CLOSED=.31, RECEIVE_X=-1.08;
 const TOE_LENGTH=.24, TOE_PIVOT=.03, TOE_FOLD=Math.PI*85/180;
 const MIXED_HOME={x:-.20,z:.05};
 // Clearance envelope of a toe across its entire folding sweep.
@@ -14,21 +14,22 @@ const lerp=(a,b,t)=>t<=0?a:t>=1?b:a+(b-a)*t;
 const unit=v=>Number.isFinite(v)?clamp(v,-1,1):0;
 const yaw=a=>({x:0,y:Math.sin(a/2),z:0,w:Math.cos(a/2)});
 const identity={x:0,y:0,z:0,w:1};
-// Fixed mechanical clearance, not a probability or attempt-dependent assist.
-// Compute the greatest open radius whose actual box hulls fit the prize compartment.
-export function openRadiusFor(x,z){
- let max=OPEN;
+// Constant aperture: derive rail stops from the actual full-open claw envelope,
+// including the entire folding-toe sweep. No aperture adjustment when driving.
+const COMPARTMENT={minX:-.60,maxX:1.50,minZ:-1.05,maxZ:1.05},CLEARANCE=.012;
+function railLimits(radius){
+ let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
  for(let i=0;i<3;i++){const a=i*Math.PI*2/3,c=Math.cos(a),s=Math.sin(a);
   for(const [offset,hx,hz] of JAW_ENVELOPES){
    const ex=Math.abs(c)*hx+Math.abs(s)*hz,ez=Math.abs(s)*hx+Math.abs(c)*hz;
-   if(c>1e-8)max=Math.min(max,(1.50-x-ex)/c-offset);
-   if(c<-1e-8)max=Math.min(max,(-.60-x+ex)/c-offset);
-   if(s>1e-8)max=Math.min(max,(1.05-z-ez)/s-offset);
-   if(s<-1e-8)max=Math.min(max,(-1.05-z+ez)/s-offset);
+   const x=c*(radius+offset),z=s*(radius+offset);
+   minX=Math.min(minX,x-ex);maxX=Math.max(maxX,x+ex);
+   minZ=Math.min(minZ,z-ez);maxZ=Math.max(maxZ,z+ez);
   }
  }
- return clamp(max,CLOSED,OPEN);
+ return {minX:COMPARTMENT.minX-minX+CLEARANCE,maxX:COMPARTMENT.maxX-maxX-CLEARANCE,minZ:COMPARTMENT.minZ-minZ+CLEARANCE,maxZ:COMPARTMENT.maxZ-maxZ-CLEARANCE};
 }
+export const LIMITS=Object.freeze(railLimits(OPEN));
 const durations={descend:1.45,grip:.8,ascend:1.65,travel:1.45,release:1.05,settle:2.05,return:1.45};
 let initPromise;
 export function initPhysics(){return initPromise??=RAPIER.init();}
@@ -88,7 +89,7 @@ export class ClawRig{
  pose(initial=false){
   const put=(id,p,q)=>{const b=this.items.get(id).body;if(initial){b.setTranslation(p,true);b.setRotation(q,true);}else{b.setNextKinematicTranslation(p);b.setNextKinematicRotation(q);}};
   put('head',{x:this.x,y:this.y,z:this.z},identity);
-  const radius=['idle','descend','grip','ascend'].includes(this.phase)?Math.min(this.radius,openRadiusFor(this.x,this.z)):this.radius;
+  const radius=this.radius;
   // Opening mechanically folds the flat support toes down, never moves a prize directly.
   const fold=this.phase==='idle'||this.phase==='settle'||this.phase==='return'?1:
     this.phase==='descend'?clamp(1-this.elapsed/.42,0,1):
@@ -134,11 +135,11 @@ export class ClawRig{
   else{
    const phase=this.phase,d=durations[phase];this.elapsed+=DT;const t=this.elapsed+1e-8>=d?1:clamp(this.elapsed/d,0,1);
    if(phase==='descend')this.y=lerp(HOME_Y,LOW_Y,t);
-   if(phase==='grip')this.radius=lerp(openRadiusFor(this.x,this.z),CLOSED,t);
+   if(phase==='grip')this.radius=lerp(OPEN,CLOSED,t);
    if(phase==='ascend')this.y=lerp(LOW_Y,HOME_Y,t);
    if(phase==='travel'){this.x=lerp(this.aim.x,RECEIVE_X,t);this.z=lerp(this.aim.z,0,t);}
    if(phase==='release')this.radius=lerp(CLOSED,OPEN,t);
-   if(phase==='return'){this.x=lerp(RECEIVE_X,this.aim.x,t);this.z=lerp(0,this.aim.z,t);}
+   if(phase==='return'){this.radius=OPEN;this.x=lerp(RECEIVE_X,this.aim.x,t);this.z=lerp(0,this.aim.z,t);}
   }
   this.pose();this.world.step();
   if(this.phase==='idle')return;
@@ -152,7 +153,7 @@ export class ClawRig{
   return [...this.items.values()].map(({body,position,rotation,id,shape,size,color,prize})=>({id,shape,size,color,prize:!!prize,position:body?body.translation():position,rotation:body?body.rotation():rotation}));
  }
  diagnostics(){
-  return {phase:this.phase,x:this.x,z:this.z,attempts:this.attempts,wins:this.wins,lastWin:this.lastWin,remaining:this.prizes.size,peak:{...this.peak},initial:{...this.lifts},positions:Object.fromEntries([...this.prizes].map(([id,p])=>{const t=p.body.translation();return [id,{x:t.x,y:t.y,z:t.z}]}))};
+  return {phase:this.phase,x:this.x,z:this.z,radius:this.radius,attempts:this.attempts,wins:this.wins,lastWin:this.lastWin,remaining:this.prizes.size,peak:{...this.peak},initial:{...this.lifts},positions:Object.fromEntries([...this.prizes].map(([id,p])=>{const t=p.body.translation();return [id,{x:t.x,y:t.y,z:t.z}]}))};
  }
  dispose(){if(this.disposed)return;this.disposed=true;this.items.clear();this.prizes.clear();this.world.free();}
 }

@@ -37,9 +37,9 @@ export function createView(canvas){
  function remove(m){for(const child of m.getChildMeshes())child.dispose(false,true);m.dispose();}
  function resize(){engine.resize();const aspect=Math.max(1,canvas.clientWidth)/Math.max(1,canvas.clientHeight),e=cameraExtent(aspect);camera.orthoLeft=-e*aspect;camera.orthoRight=e*aspect;camera.orthoTop=e;camera.orthoBottom=-e;}
  resize();
- return {resize,inspect(){return Object.fromEntries([...meshes].map(([id,m])=>[id,{x:m.position.x,y:m.position.y,z:m.position.z}]));},setAngle(top){const p=top?TOP_CAMERA:CAMERA;camera.position.set(...p.position);camera.setTarget(new Vector3(...p.target));},render(items,phase='idle'){const live=new Set(items.map(i=>i.id));for(const [id,m] of meshes)if(!live.has(id)){remove(m);meshes.delete(id);}
+ return {resize,inspect(){return Object.fromEntries([...meshes].map(([id,m])=>[id,{x:m.position.x,y:m.position.y,z:m.position.z}]));},setAngle(top){const p=top?TOP_CAMERA:CAMERA;camera.position.set(...p.position);camera.setTarget(new Vector3(...p.target));},aimVisible(){return aim.isEnabled();},render(items,phase='idle',aimEnabled=false){const live=new Set(items.map(i=>i.id));for(const [id,m] of meshes)if(!live.has(id)){remove(m);meshes.delete(id);}
   for(const i of items){const m=meshes.get(i.id)||make(i),p=i.position,q=i.rotation;m.position.set(p.x,p.y,p.z);m.rotationQuaternion.set(q.x,q.y,q.z,q.w);
-   if(i.id==='head'){const top=2.30,h=Math.max(.035,top-p.y-.08);cable.scaling.y=h;cable.position.set(p.x,top-h/2,p.z);carriage.position.x=p.x;aim.position.x=p.x;aim.position.z=p.z;aim.setEnabled(phase==='idle');}}
+   if(i.id==='head'){const top=2.30,h=Math.max(.035,top-p.y-.08);cable.scaling.y=h;cable.position.set(p.x,top-h/2,p.z);carriage.position.x=p.x;aim.position.x=p.x;aim.position.z=p.z;aim.setEnabled(aimEnabled&&phase==='idle');}}
   scene.render();
  },dispose(){scene.dispose();engine.dispose();}};
 }

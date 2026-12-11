@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ClawRig,initPhysics,LIMITS,receiverContains,openRadiusFor,JAW_ENVELOPES} from '../src/lab/rig.mjs';
+import {ClawRig,initPhysics,LIMITS,receiverContains,OPEN_RADIUS,JAW_ENVELOPES} from '../src/lab/rig.mjs';
 await initPhysics();
 function finish(r){for(let i=0;i<800&&r.phase!=='idle';i++)r.tick();assert.equal(r.phase,'idle');}
 test('real physics: centered body settles on physical floor',()=>{const r=new ClawRig();try{const p=r.prizes.get('rose').body.translation();assert.ok(p.y>.19&&p.y<.27,JSON.stringify(p));}finally{r.dispose();}});
@@ -57,9 +57,9 @@ test('shape and off-axis sweep records lift, escape and receiver outcomes withou
  console.log('SHAPE_SWEEP '+JSON.stringify(results));
 });
 
-test('extended reach keeps actual open jaw corners within prize compartment at all four corners',()=>{
+test('fixed rail stops keep full-open jaw envelope within prize compartment at all four corners',()=>{
  for(const x of [LIMITS.minX,LIMITS.maxX])for(const z of [LIMITS.minZ,LIMITS.maxZ]){
-  const r=openRadiusFor(x,z);assert.ok(r>=.31&&r<=.55);
+  const r=OPEN_RADIUS;assert.ok(r>.31&&r<=.55);
   for(let i=0;i<3;i++){const a=i*Math.PI*2/3,c=Math.cos(a),s=Math.sin(a);
    for(const [o,hx,hz] of JAW_ENVELOPES){
     const px=x+c*(r+o),pz=z+s*(r+o),ex=Math.abs(c)*hx+Math.abs(s)*hz,ez=Math.abs(s)*hx+Math.abs(c)*hz;
@@ -67,7 +67,7 @@ test('extended reach keeps actual open jaw corners within prize compartment at a
    }
   }
  }
- assert.equal(openRadiusFor(.4,0),.55);
+ assert.ok(LIMITS.maxX-LIMITS.minX>1.2&&LIMITS.maxZ-LIMITS.minZ>1.05);
 });
 
 function aim(r,x,z){for(let i=0;i<200;i++){const dx=x-r.x,dz=z-r.z;if(Math.hypot(dx,dz)<1e-8)return;r.tick(Math.max(-1,Math.min(1,dx/(.78/60))),Math.max(-1,Math.min(1,dz/(.78/60))));}assert.fail('could not aim');}
@@ -86,4 +86,26 @@ test('regression: a prize placed on the old horizontal support must drop physica
 });
 test('30 different nonempty release paths do not leave a toy floating in an idle claw',()=>{
  const d=probeSweep(ClawRig);console.log('RELEASE_SWEEP_NEW '+JSON.stringify(d));assert.equal(d.filter(x=>x.hang).length,0);assert.ok(d.some(x=>x.win===1));assert.ok(d.some(x=>x.win===0));
+});
+
+function actualJawRadius(r){const head=r.items.get('head').body.translation(),finger=r.items.get('finger0').body.translation();return Math.hypot(finger.x-head.x,finger.z-head.z);}
+test('manual drive and full descent keep the physical aperture constant, with no position-dependent widening',()=>{
+ const r=new ClawRig('empty');try{
+  for(const [dx,dz] of [[-1,-1],[1,0],[0,1],[-1,0],[1,-1]])for(let i=0;i<180;i++){
+   r.tick(dx,dz);assert.ok(Math.abs(actualJawRadius(r)-OPEN_RADIUS)<.00001);
+  }
+  assert.ok(r.drop());for(let i=0;i<80;i++){r.tick();assert.equal(r.phase,'descend');assert.ok(Math.abs(actualJawRadius(r)-OPEN_RADIUS)<.00001);}
+  finish(r);assert.ok(Math.abs(actualJawRadius(r)-OPEN_RADIUS)<.00001);
+ }finally{r.dispose();}
+});
+test('a centered prize at each fixed rail corner can be captured without changing open width',()=>{
+ const cases=[];
+ for(const x of [LIMITS.minX,LIMITS.maxX])for(const z of [LIMITS.minZ,LIMITS.maxZ]){
+  const r=new ClawRig('empty');try{
+   addProbe(r,'edge','ball',[.23],[x,.28,z],.85);aim(r,x,z);assert.ok(r.drop());finish(r);
+   const d=r.diagnostics();cases.push({x,z,win:d.wins,peak:d.peak.edge,remaining:d.remaining});
+   assert.equal(d.wins,1,JSON.stringify(cases));assert.equal(d.remaining,0);
+  }finally{r.dispose();}
+ }
+ console.log('FIXED_EDGE_PROBE '+JSON.stringify(cases));
 });

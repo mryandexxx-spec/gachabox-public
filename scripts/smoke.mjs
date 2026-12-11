@@ -18,8 +18,20 @@ try{
   await page.waitForFunction(()=>['true','error'].includes(document.body.dataset.ready),null,{timeout:30000});
   assert.equal(await page.locator('body').getAttribute('data-ready'),'true',await page.locator('#note').innerText());
   console.log('BOOT '+JSON.stringify({browser:browserName,engine,ms:Date.now()-start}));
-  const fits=()=>page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1&&document.documentElement.scrollWidth<=innerWidth+1&&document.querySelector('#drop').getBoundingClientRect().bottom<=innerHeight+1);
+  const fits=()=>page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1&&document.documentElement.scrollWidth<=innerWidth+1&&document.querySelector('#drop').getBoundingClientRect().bottom<=innerHeight+1&&document.querySelector('#aim-toggle').getBoundingClientRect().bottom<=innerHeight+1);
   assert.equal(await fits(),true);
+  const aid=page.locator('#aim-toggle');
+  assert.equal(await aid.getAttribute('aria-pressed'),'false');
+  assert.equal(await page.evaluate(()=>window.labState().aimVisible),false);
+  assert.equal(await page.locator('#aim-help').isVisible(),false);
+  const oldAttempt=await page.evaluate(()=>window.labState().attempts);
+  await aid.tap();await page.waitForFunction(()=>window.labState().aimVisible===true);
+  assert.equal(await aid.getAttribute('aria-pressed'),'true');
+  assert.equal(await page.evaluate(()=>window.labState().attempts),oldAttempt);
+  await page.reload();await page.waitForFunction(()=>document.body.dataset.ready==='true',null,{timeout:30000});
+  assert.equal(await aid.getAttribute('aria-pressed'),'true');assert.equal(await page.evaluate(()=>window.labState().aimVisible),true);
+  await aid.tap();await page.waitForFunction(()=>window.labState().aimVisible===false);
+  assert.equal(await aid.getAttribute('aria-pressed'),'false');
   await page.waitForTimeout(1100);
   await page.screenshot({path:'lab-proof/'+browserName+'-'+engine+'.png'});
   await page.locator('#angle').tap();assert.equal(await page.locator('#angle').getAttribute('aria-pressed'),'true');
@@ -48,9 +60,10 @@ try{
   await page.waitForFunction(()=>window.labState().phase==='idle'&&window.labState().attempts===1,null,{timeout:45000});
   const capture=await page.evaluate(()=>window.labState());assert.equal(capture.wins,1,engine+' actual capture');assert.equal(capture.remaining,0);assert.ok(!('rose' in capture.visual),engine+' collected object removed from scene');
   await page.setViewportSize({width:320,height:568});assert.equal(await fits(),true);await page.setViewportSize({width:390,height:844});
-  await page.locator('[data-fixture=empty]').tap();await page.locator('#drop').tap();
+  await page.locator('[data-fixture=empty]').tap();await aid.tap();await page.waitForFunction(()=>window.labState().aimVisible===true);await page.locator('#drop').tap();
+  await page.waitForFunction(()=>window.labState().phase!=='idle'&&window.labState().aimVisible===false);
   await page.waitForFunction(()=>window.labState().phase==='idle'&&window.labState().attempts===1,null,{timeout:45000});
-  assert.equal(await page.evaluate(()=>window.labState().wins),0);assert.deepEqual(errors,[]);
+  assert.equal(await page.evaluate(()=>window.labState().wins),0);await page.waitForFunction(()=>window.labState().aimVisible===true);await aid.tap();await page.waitForFunction(()=>window.labState().aimVisible===false);assert.deepEqual(errors,[]);
   console.log('RENDERER_SMOKE '+browserName+' '+engine+' PASS (emulated browser, not iPhone)');await page.close();
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
