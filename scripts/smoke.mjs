@@ -26,22 +26,27 @@ try{
   await page.waitForTimeout(200);await page.screenshot({path:'lab-proof/'+browserName+'-'+engine+'-top.png'});
   await page.locator('#angle').tap();assert.equal(await page.locator('#angle').getAttribute('aria-pressed'),'false');
   await page.locator('#sound').tap();assert.equal(await page.locator('#sound').getAttribute('aria-pressed'),'false');
-  // Native input via Chromium CDP; WebKit uses real mouse pointer hold + touch tap.
-  const before=await page.evaluate(()=>window.labState().x),box=await page.locator('[data-dir=right]').boundingBox();
-  const x=box.x+box.width/2,y=box.y+box.height/2;
+  // Real pointer movement: diagonal analog drag, then release and cancellation.
+  const before=await page.evaluate(()=>window.labState()),box=await page.locator('#joystick').boundingBox();
+  const x=box.x+box.width/2,y=box.y+box.height/2,d=box.width*.22;
   if(browserName==='chromium'){
    const session=await page.context().newCDPSession(page);
    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+   await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+d,y:y+d}]});
    await page.waitForTimeout(600);
    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-   const after=await page.evaluate(()=>window.labState().x);assert.ok(after>before+.04,engine+' native touch hold');
-   await page.waitForTimeout(250);assert.ok(Math.abs(await page.evaluate(()=>window.labState().x)-after)<.04,engine+' release');
-   await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});await session.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
-   const cancelled=await page.evaluate(()=>window.labState().x);await page.waitForTimeout(200);assert.ok(Math.abs(await page.evaluate(()=>window.labState().x)-cancelled)<.04,engine+' cancel');
+   const after=await page.evaluate(()=>window.labState());assert.ok(after.x>before.x+.04&&after.z>before.z+.04,engine+' native diagonal touch');
+   await page.waitForTimeout(250);const stopped=await page.evaluate(()=>window.labState());assert.ok(Math.hypot(stopped.x-after.x,stopped.z-after.z)<.04,engine+' release');
+   await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x+d,y}]});await session.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+   const cancelled=await page.evaluate(()=>window.labState());await page.waitForTimeout(200);const later=await page.evaluate(()=>window.labState());assert.ok(Math.hypot(later.x-cancelled.x,later.z-cancelled.z)<.04,engine+' cancel');
   }else{
-   await page.mouse.move(x,y);await page.mouse.down();await page.waitForTimeout(600);await page.mouse.up();
-   assert.ok(await page.evaluate(()=>window.labState().x)>before+.04,engine+' pointer hold');
+   await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+d,y+d,{steps:5});await page.waitForTimeout(600);await page.mouse.up();
+   const after=await page.evaluate(()=>window.labState());assert.ok(after.x>before.x+.04&&after.z>before.z+.04,engine+' diagonal pointer');
+   await page.waitForTimeout(250);const stopped=await page.evaluate(()=>window.labState());assert.ok(Math.hypot(stopped.x-after.x,stopped.z-after.z)<.04,engine+' pointer release');
   }
+  await page.locator('[data-fixture=center]').tap();await page.locator('#drop').tap();
+  await page.waitForFunction(()=>window.labState().phase==='idle'&&window.labState().attempts===1,null,{timeout:45000});
+  const capture=await page.evaluate(()=>window.labState());assert.equal(capture.wins,1,engine+' actual capture');assert.equal(capture.remaining,0);assert.ok(!('rose' in capture.visual),engine+' collected object removed from scene');
   await page.setViewportSize({width:320,height:568});assert.equal(await fits(),true);await page.setViewportSize({width:390,height:844});
   await page.locator('[data-fixture=empty]').tap();await page.locator('#drop').tap();
   await page.waitForFunction(()=>window.labState().phase==='idle'&&window.labState().attempts===1,null,{timeout:45000});

@@ -22,10 +22,17 @@ jobs:
       LAB_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
+      - name: Reproduce R6 release behavior using exact historical rig
+        run: |
+          git show 4e814f72dfa7014ec836d1ee9ba3d948257aea41:src/lab/rig.mjs > src/lab/.baseline-r6.mjs
+          node scripts/baseline-release.mjs
+          rm src/lab/.baseline-r6.mjs
       - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps chromium webkit

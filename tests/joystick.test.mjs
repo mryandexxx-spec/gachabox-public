@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {stickVector} from '../src/lab/joystick.mjs';
+test('center, dead zone and invalid input produce zero motion',()=>{for(const [x,y,r] of [[0,0,32],[2,2,32],[NaN,0,32],[1,1,0]]){const v=stickVector(x,y,r);assert.equal(v.x,0);assert.equal(v.z,0);}});
+test('analog stick varies speed, supports diagonal, clamps overtravel radially',()=>{const half=stickVector(16,0,32),full=stickVector(32,0,32),diag=stickVector(80,80,32);assert.ok(half.x>0&&half.x<full.x);assert.equal(full.x,1);assert.ok(Math.abs(Math.hypot(diag.x,diag.z)-1)<1e-10);assert.ok(Math.abs(Math.hypot(diag.px,diag.py)-32)<1e-10);assert.equal(diag.x,diag.z);assert.equal(stickVector(-32,0,32).x,-1);});

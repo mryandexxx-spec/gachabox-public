@@ -1,10 +1,14 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 
 export const DT=1/60;
-export const LIMITS=Object.freeze({minX:-.28,maxX:1.12,minZ:-.68,maxZ:.68});
+export const LIMITS=Object.freeze({minX:-.28,maxX:1.10,minZ:-.66,maxZ:.66});
 export const CENTER=Object.freeze({x:.40,z:0});
 export const RECEIVER=Object.freeze({minX:-1.50,maxX:-.68,minZ:-1.05,maxZ:1.05,maxY:.55});
 const HOME_Y=2.08, LOW_Y=.60, OPEN=.55, CLOSED=.31, RECEIVE_X=-1.08;
+const TOE_LENGTH=.24, TOE_PIVOT=.03, TOE_FOLD=Math.PI*85/180;
+const MIXED_HOME={x:-.20,z:.05};
+// Clearance envelope of a toe across its entire folding sweep.
+export const JAW_ENVELOPES=Object.freeze([[0,.06,.085],[-.068,.146,.095]].map(Object.freeze));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>t<=0?a:t>=1?b:a+(b-a)*t;
 const unit=v=>Number.isFinite(v)?clamp(v,-1,1):0;
@@ -15,7 +19,7 @@ const identity={x:0,y:0,z:0,w:1};
 export function openRadiusFor(x,z){
  let max=OPEN;
  for(let i=0;i<3;i++){const a=i*Math.PI*2/3,c=Math.cos(a),s=Math.sin(a);
-  for(const [offset,hx,hz] of [[0,.06,.085],[-.09,.14,.095]]){
+  for(const [offset,hx,hz] of JAW_ENVELOPES){
    const ex=Math.abs(c)*hx+Math.abs(s)*hz,ez=Math.abs(s)*hx+Math.abs(c)*hz;
    if(c>1e-8)max=Math.min(max,(1.50-x-ex)/c-offset);
    if(c<-1e-8)max=Math.min(max,(-.60-x+ex)/c-offset);
@@ -25,7 +29,7 @@ export function openRadiusFor(x,z){
  }
  return clamp(max,CLOSED,OPEN);
 }
-const durations={descend:1.45,grip:.8,ascend:1.65,travel:1.45,release:.7,settle:1.8,return:1.45};
+const durations={descend:1.45,grip:.8,ascend:1.65,travel:1.45,release:1.05,settle:2.05,return:1.45};
 let initPromise;
 export function initPhysics(){return initPromise??=RAPIER.init();}
 export function receiverContains(p,margin){
@@ -47,7 +51,7 @@ export class ClawRig{
   if(!Object.hasOwn(fixtures,fixture))throw Error('unknown fixture');
   this.fixture=fixture;this.world=new RAPIER.World({x:0,y:-9.81,z:0});this.world.timestep=DT;
   this.world.numSolverIterations=8;
-  this.items=new Map();this.prizes=new Map();this.attempts=0;this.wins=0;this.lastWin=0;this.phase='idle';this.elapsed=0;this.x=CENTER.x;this.z=CENTER.z;this.y=HOME_Y;this.radius=OPEN;this.aim={x:this.x,z:this.z};this.eligible=new Set();this.lifts={};this.peak={};this.disposed=false;
+  this.items=new Map();this.prizes=new Map();this.attempts=0;this.wins=0;this.lastWin=0;this.phase='idle';this.elapsed=0;this.x=fixture==='mixed'?MIXED_HOME.x:CENTER.x;this.z=fixture==='mixed'?MIXED_HOME.z:CENTER.z;this.y=HOME_Y;this.radius=OPEN;this.aim={x:this.x,z:this.z};this.eligible=new Set();this.lifts={};this.peak={};this.disposed=false;
   this.fixed('floor',[3.12,.12,2.22],[0,-.06,0],'#dfc4ae');
   this.fixed('left',[.08,.40,2.22],[-1.54,.20,0],'#d4a9ac');
   this.fixed('right',[.08,.40,2.22],[1.54,.20,0],'#d4a9ac');
@@ -58,7 +62,7 @@ export class ClawRig{
   this.items.set('receiver-mat',{id:'receiver-mat',shape:'box',size:[.78,.008,2.02],color:'#b7accf',position:{x:-1.07,y:.005,z:0},rotation:identity});
   for(const spec of fixtures[fixture])this.spawn(spec);
   this.makeJaw('head',[.40,.16,.40],'#c9a477');
-  for(let i=0;i<3;i++){this.makeJaw('finger'+i,[.12,.40,.17],'#c9a477');this.makeJaw('toe'+i,[.28,.095,.19],'#d9b786');}
+  for(let i=0;i<3;i++){this.makeJaw('finger'+i,[.12,.40,.17],'#c9a477');this.makeJaw('toe'+i,[TOE_LENGTH,.095,.19],'#d9b786');}
   this.pose(true);
   for(let i=0;i<90;i++)this.world.step();
  }
@@ -71,30 +75,40 @@ export class ClawRig{
   const [x,y,z]=spec.position;
   const b=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x,y,z).setCcdEnabled(true).setLinearDamping(.25).setAngularDamping(.4));
   let desc=spec.shape==='ball'?RAPIER.ColliderDesc.ball(spec.size[0]):RAPIER.ColliderDesc.cuboid(...spec.size.map(v=>v/2));
-  this.world.createCollider(desc.setDensity(spec.density).setFriction(.9).setRestitution(.03),b);
+  this.world.createCollider(desc.setDensity(spec.density).setFriction(.72).setRestitution(.03),b);
   const margin=spec.shape==='ball'?spec.size[0]:Math.hypot(...spec.size)/2;
   const item={id:spec.id,body:b,shape:spec.shape,size:spec.size,color:spec.color,margin,prize:true};
   this.prizes.set(item.id,item);this.items.set(item.id,item);
  }
  makeJaw(id,size,color){
   const b=this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
-  this.world.createCollider(RAPIER.ColliderDesc.cuboid(...size.map(v=>v/2)).setFriction(1.0).setRestitution(0),b);
+  this.world.createCollider(RAPIER.ColliderDesc.cuboid(...size.map(v=>v/2)).setFriction(.72).setRestitution(0),b);
   this.items.set(id,{id,body:b,shape:'box',size,color});
  }
  pose(initial=false){
   const put=(id,p,q)=>{const b=this.items.get(id).body;if(initial){b.setTranslation(p,true);b.setRotation(q,true);}else{b.setNextKinematicTranslation(p);b.setNextKinematicRotation(q);}};
   put('head',{x:this.x,y:this.y,z:this.z},identity);
   const radius=['idle','descend','grip','ascend'].includes(this.phase)?Math.min(this.radius,openRadiusFor(this.x,this.z)):this.radius;
+  // Opening mechanically folds the flat support toes down, never moves a prize directly.
+  const fold=this.phase==='idle'||this.phase==='settle'||this.phase==='return'?1:
+    this.phase==='descend'?clamp(1-this.elapsed/.42,0,1):
+    this.phase==='release'?clamp((this.elapsed-.22)/.65,0,1):0;
+  const theta=TOE_FOLD*fold, cs=Math.cos(theta/2),sn=Math.sin(theta/2);
+  const reach=radius+TOE_PIVOT-TOE_LENGTH/2*Math.cos(theta);
+  const ty=this.y-.51-TOE_LENGTH/2*Math.sin(theta);
   for(let i=0;i<3;i++){
    const a=i*Math.PI*2/3,c=Math.cos(a),s=Math.sin(a),q=yaw(-a);
    put('finger'+i,{x:this.x+c*radius,y:this.y-.26,z:this.z+s*radius},q);
-   put('toe'+i,{x:this.x+c*(radius-.09),y:this.y-.51,z:this.z+s*(radius-.09)},q);
+   // q_yaw * q_localZ: the inward-facing toe rotates downward around its outer hinge.
+   const tq={x:q.y*sn,y:q.y*cs,z:q.w*sn,w:q.w*cs};
+   put('toe'+i,{x:this.x+c*reach,y:ty,z:this.z+s*reach},tq);
   }
  }
  move(dx,dz){
   if(this.phase!=='idle')return false;
-  this.x=clamp(this.x+unit(dx)*DT*.78,LIMITS.minX,LIMITS.maxX);
-  this.z=clamp(this.z+unit(dz)*DT*.78,LIMITS.minZ,LIMITS.maxZ);return true;
+  dx=unit(dx);dz=unit(dz);const norm=Math.max(1,Math.hypot(dx,dz));
+  this.x=clamp(this.x+dx/norm*DT*.78,LIMITS.minX,LIMITS.maxX);
+  this.z=clamp(this.z+dz/norm*DT*.78,LIMITS.minZ,LIMITS.maxZ);return true;
  }
  drop(){
   if(this.phase!=='idle')return false;

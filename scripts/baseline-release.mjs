@@ -1,0 +1,1 @@
+import {ClawRig,initPhysics} from '../src/lab/.baseline-r6.mjs';import {probePerch,probeSweep} from './release-probe.mjs';await initPhysics();const p=probePerch(ClawRig),s=probeSweep(ClawRig);console.log('PERCH_R6 '+JSON.stringify(p));console.log('RELEASE_SWEEP_R6 '+JSON.stringify(s));

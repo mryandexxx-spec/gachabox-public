@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ClawRig,initPhysics,LIMITS,receiverContains,openRadiusFor} from '../src/lab/rig.mjs';
+import {ClawRig,initPhysics,LIMITS,receiverContains,openRadiusFor,JAW_ENVELOPES} from '../src/lab/rig.mjs';
 await initPhysics();
 function finish(r){for(let i=0;i<800&&r.phase!=='idle';i++)r.tick();assert.equal(r.phase,'idle');}
 test('real physics: centered body settles on physical floor',()=>{const r=new ClawRig();try{const p=r.prizes.get('rose').body.translation();assert.ok(p.y>.19&&p.y<.27,JSON.stringify(p));}finally{r.dispose();}});
@@ -61,11 +61,29 @@ test('extended reach keeps actual open jaw corners within prize compartment at a
  for(const x of [LIMITS.minX,LIMITS.maxX])for(const z of [LIMITS.minZ,LIMITS.maxZ]){
   const r=openRadiusFor(x,z);assert.ok(r>=.31&&r<=.55);
   for(let i=0;i<3;i++){const a=i*Math.PI*2/3,c=Math.cos(a),s=Math.sin(a);
-   for(const [o,hx,hz] of [[0,.06,.085],[-.09,.14,.095]]){
+   for(const [o,hx,hz] of JAW_ENVELOPES){
     const px=x+c*(r+o),pz=z+s*(r+o),ex=Math.abs(c)*hx+Math.abs(s)*hz,ez=Math.abs(s)*hx+Math.abs(c)*hz;
     assert.ok(px-ex>=-.600001&&px+ex<=1.500001&&pz-ez>=-1.050001&&pz+ez<=1.050001,JSON.stringify({x,z,r,px,pz,ex,ez}));
    }
   }
  }
  assert.equal(openRadiusFor(.4,0),.55);
+});
+
+function aim(r,x,z){for(let i=0;i<200;i++){const dx=x-r.x,dz=z-r.z;if(Math.hypot(dx,dz)<1e-8)return;r.tick(Math.max(-1,Math.min(1,dx/(.78/60))),Math.max(-1,Math.min(1,dz/(.78/60))));}assert.fail('could not aim');}
+test('mixed game starts off target; deliberate manual aiming is needed',()=>{const r=new ClawRig('mixed');try{
+ assert.ok(Math.hypot(r.x-.4,r.z)>.4);assert.ok(r.drop());finish(r);const d=r.diagnostics();
+ assert.equal(d.wins,0,'starting position should not hand out a free prize');
+ console.log('UNAIMED_PROBE '+JSON.stringify(d));
+ }finally{r.dispose();}
+ const aimed=new ClawRig('mixed');try{aim(aimed,.4,0);assert.ok(aimed.drop());finish(aimed);assert.equal(aimed.wins,1,'a deliberate centered aim must still be rewarded');}finally{aimed.dispose();}
+});
+test('diagonal velocity is bounded by the same max speed as axial velocity',()=>{const r=new ClawRig('empty');try{const x=r.x,z=r.z;r.tick(1,1);assert.ok(Math.abs(Math.hypot(r.x-x,r.z-z)-.78/60)<1e-8);}finally{r.dispose();}});
+
+import {probePerch,probeSweep} from '../scripts/release-probe.mjs';
+test('regression: a prize placed on the old horizontal support must drop physically after release',()=>{
+ const d=probePerch(ClawRig);console.log('PERCH_NEW '+JSON.stringify(d));assert.equal(d.high.length,0);assert.equal(d.wins+d.remaining,1);
+});
+test('30 different nonempty release paths do not leave a toy floating in an idle claw',()=>{
+ const d=probeSweep(ClawRig);console.log('RELEASE_SWEEP_NEW '+JSON.stringify(d));assert.equal(d.filter(x=>x.hang).length,0);assert.ok(d.some(x=>x.win===1));assert.ok(d.some(x=>x.win===0));
 });
