@@ -41,7 +41,7 @@ jobs:
       - name: Include visual proof in static preview
         run: |
           mkdir -p dist/proof
-          cp lab-proof/chromium-three.png lab-proof/chromium-babylon.png dist/proof/
+          cp lab-proof/chromium-three.png lab-proof/chromium-babylon.png lab-proof/chromium-three-top.png lab-proof/chromium-babylon-top.png dist/proof/
       - uses: actions/upload-artifact@v4
         with:
           name: lab-preview

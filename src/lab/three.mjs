@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {cabinet,physicalArt,BACKGROUND,CAMERA,cameraExtent} from './art.mjs';
+import {cabinet,physicalArt,BACKGROUND,CAMERA,TOP_CAMERA,cameraExtent} from './art.mjs';
 export function createView(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.setClearColor(BACKGROUND);renderer.outputColorSpace=T.SRGBColorSpace;
@@ -20,12 +20,12 @@ export function createView(canvas){
  const decor=new T.Group();for(const p of cabinet)decor.add(mesh(p));scene.add(decor);
  const cable=mesh({kind:'tube',size:[.019,1,.019],position:[0,0,0],color:'#6e5d60'});scene.add(cable);
  const carriage=mesh({kind:'box',size:[.27,.09,2.0],position:[0,2.30,0],color:'#c6a67d'});scene.add(carriage);
- const aim=new T.Mesh(new T.RingGeometry(.19,.205,40),new T.MeshBasicMaterial({color:0x9a6f9e,transparent:true,opacity:.85,side:T.DoubleSide,depthWrite:false}));aim.rotation.x=-Math.PI/2;aim.position.y=.044;scene.add(aim);
+ const aim=new T.Mesh(new T.RingGeometry(.27,.29,40),new T.MeshBasicMaterial({color:0x9a6f9e,transparent:true,opacity:.85,side:T.DoubleSide,depthWrite:false}));aim.rotation.x=-Math.PI/2;aim.position.y=.044;scene.add(aim);
  function make(i){const group=new T.Group();for(const p of physicalArt(i))group.add(mesh(p));scene.add(group);meshes.set(i.id,group);return group;}
  function resize(){const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),aspect=w/h,e=cameraExtent(aspect);renderer.setSize(w,h,false);camera.left=-e*aspect;camera.right=e*aspect;camera.top=e;camera.bottom=-e;camera.updateProjectionMatrix();}
  function remove(m){scene.remove(m);m.traverse(n=>{if(n.isMesh){n.geometry.dispose();n.material.dispose();}});}
  resize();
- return {resize,render(items,phase='idle'){const live=new Set(items.map(i=>i.id));for(const [id,m] of meshes)if(!live.has(id)){remove(m);meshes.delete(id);}
+ return {resize,setAngle(top){const p=top?TOP_CAMERA:CAMERA;camera.position.set(...p.position);camera.lookAt(...p.target);},render(items,phase='idle'){const live=new Set(items.map(i=>i.id));for(const [id,m] of meshes)if(!live.has(id)){remove(m);meshes.delete(id);}
   for(const i of items){const m=meshes.get(i.id)||make(i),p=i.position,q=i.rotation;m.position.set(p.x,p.y,p.z);m.quaternion.set(q.x,q.y,q.z,q.w);
    if(i.id==='head'){const top=2.30,h=Math.max(.035,top-p.y-.08);cable.scale.y=h;cable.position.set(p.x,top-h/2,p.z);carriage.position.x=p.x;aim.position.x=p.x;aim.position.z=p.z;aim.visible=phase==='idle';}}
   renderer.render(scene,camera);

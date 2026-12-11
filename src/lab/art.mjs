@@ -6,13 +6,23 @@ const tube=(size,position,color,options)=>part('tube',size,position,color,option
 const rose='#d9a5ae', cream='#f8e9da', gold='#c2a073', lilac='#b7accf', plum='#705963';
 export const BACKGROUND='#e9d8c8';
 export const CAMERA={position:[2.15,3.55,7.5],target:[0,1.02,0]};
+export const TOP_CAMERA={position:[.8,6.8,5.6],target:[0,1.02,0]};
 export const cabinet=[
  box([3.44,.14,2.46],[0,-.55,0],gold),
  box([3.38,.52,2.41],[0,-.28,0],rose),
  box([3.44,.08,2.47],[0,-.035,0],cream),
- box([3.48,.10,2.47],[0,2.44,0],gold),
- box([3.48,.31,2.47],[0,2.62,0],rose),
- box([3.51,.065,2.49],[0,2.81,0],cream),
+ // Clear roof with a substantial boutique-style perimeter frame.
+ ...[-1.16,1.16].flatMap(z=>[
+  box([3.48,.09,.19],[0,2.44,z],gold),
+  box([3.48,.31,.19],[0,2.62,z],rose),
+  box([3.51,.065,.22],[0,2.81,z],cream)
+ ]),
+ ...[-1.64,1.64].flatMap(x=>[
+  box([.19,.09,2.2],[x,2.44,0],gold),
+  box([.19,.31,2.2],[x,2.62,0],rose),
+  box([.22,.065,2.23],[x,2.81,0],cream)
+ ]),
+ box([3.04,.025,2.08],[0,2.78,0],'#fff4e6',{alpha:.04}),
  box([2.92,.22,.045],[0,2.62,1.26],cream),
  box([2.72,.035,.055],[0,2.53,1.28],gold),
  box([.55,.29,.035],[0,-.27,1.225],lilac),
@@ -44,7 +54,7 @@ export const cabinet=[
  oval([.082,.08,.025],[-.13,2.64,1.29],rose,{rotation:[0,0,.4]}),
  oval([.082,.08,.025],[.13,2.64,1.29],rose,{rotation:[0,0,-.4]}),
  box([.16,.16,.025],[0,2.57,1.29],rose,{rotation:[0,0,Math.PI/4]}),
- oval([2.20,.025,1.34],[0,-.70,0],'#c4afa1')
+ oval([2.20,.025,1.34],[0,-.70,0],'#b4a094')
 ];
 export function physicalArt(i){
  const [a,b,c]=i.size;
@@ -86,6 +96,7 @@ export function physicalArt(i){
  if(i.id.startsWith('finger')||i.id.startsWith('toe'))return [
   box([a,b,c],[0,0,0],gold,{metal:.22}),oval([a*.39,Math.min(b,c)*.34,c*.31],[0,b*.35,0],cream)
  ];
+ if(i.id==='front'||i.id==='left'||i.id==='right')return [box(i.size,[0,0,0],'#fff5ed',{alpha:.14}),box([a,.065,c],[0,-b/2+.0325,0],rose),box([a,.018,c],[0,b/2-.009,0],gold)];
  if(i.id==='floor'||i.id==='receiver-mat')return []; // matching decorative surfaces above.
  return [box(i.size,[0,0,0],i.id==='divider'?gold:i.color)];
 }

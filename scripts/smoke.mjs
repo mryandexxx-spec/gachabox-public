@@ -20,7 +20,12 @@ try{
   console.log('BOOT '+JSON.stringify({browser:browserName,engine,ms:Date.now()-start}));
   const fits=()=>page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1&&document.documentElement.scrollWidth<=innerWidth+1&&document.querySelector('#drop').getBoundingClientRect().bottom<=innerHeight+1);
   assert.equal(await fits(),true);
+  await page.waitForTimeout(1100);
   await page.screenshot({path:'lab-proof/'+browserName+'-'+engine+'.png'});
+  await page.locator('#angle').tap();assert.equal(await page.locator('#angle').getAttribute('aria-pressed'),'true');
+  await page.waitForTimeout(200);await page.screenshot({path:'lab-proof/'+browserName+'-'+engine+'-top.png'});
+  await page.locator('#angle').tap();assert.equal(await page.locator('#angle').getAttribute('aria-pressed'),'false');
+  await page.locator('#sound').tap();assert.equal(await page.locator('#sound').getAttribute('aria-pressed'),'false');
   // Native input via Chromium CDP; WebKit uses real mouse pointer hold + touch tap.
   const before=await page.evaluate(()=>window.labState().x),box=await page.locator('[data-dir=right]').boundingBox();
   const x=box.x+box.width/2,y=box.y+box.height/2;

@@ -5,14 +5,14 @@ const engine=new URLSearchParams(location.search).get('engine')==='babylon'?'bab
 const phaseNames={idle:'Готов',descend:'Опускаем',grip:'Захват',ascend:'Подъём',travel:'К приёмнику',release:'Отпускаем',settle:'Падение',return:'Возвращаем'};
 const active=new Map(),keys=new Set();
 const sound=createSound();let rig,view,fixture='mixed',last=0,acc=0,frameCount=0,frameTime=0,shown='',previousWins=0;
-function clear(){active.clear();keys.clear();last=0;acc=0;sound.moving(false);}
+function clear(){active.clear();keys.clear();last=0;acc=0;frameCount=0;frameTime=0;sound.moving(false);}
 function axes(){const d=new Set([...active.values(),...keys]);return [(d.has('right')?1:0)-(d.has('left')?1:0),(d.has('down')?1:0)-(d.has('up')?1:0)];}
 function hud(){const d=rig.diagnostics(),key=[d.phase,d.attempts,d.wins,d.lastWin].join('|');if(shown===key)return;shown=key;$('phase').textContent=phaseNames[d.phase];$('tries').textContent=d.attempts;$('wins').textContent=d.wins;$('result').textContent=d.phase==='idle'&&d.attempts?(d.lastWin?'Ура! +'+d.lastWin:'Без приза'):'Физический стенд';$('drop').disabled=d.phase!=='idle';document.getElementById('lab').classList.toggle('win',d.wins>0&&d.lastWin>0&&d.phase==='idle');if(d.wins>previousWins)sound.win();previousWins=d.wins;}
 function reset(f){clear();rig?.dispose();fixture=f;rig=new ClawRig(f);shown='';previousWins=0;for(const b of document.querySelectorAll('[data-fixture]'))b.setAttribute('aria-pressed',String(b.dataset.fixture===f));hud();}
 function fail(e){console.error(e);document.body.dataset.ready='error';$('phase').textContent='Ошибка запуска';$('note').textContent=String(e?.message??e);$('drop').disabled=true;}
 function frame(now){
  if(document.hidden){clear();requestAnimationFrame(frame);return;}
- const delta=last?Math.min((now-last)/1000,.1):0;last=now;acc+=delta;frameTime+=delta;frameCount++;
+ const realDelta=last?(now-last)/1000:0,delta=Math.min(realDelta,.1);last=now;acc+=delta;frameTime+=realDelta;if(realDelta>0)frameCount++;
  try{const [x,z]=axes();while(acc>=DT){rig.tick(x,z);acc-=DT;}sound.moving(x!==0||z!==0||['descend','ascend','travel','return'].includes(rig.phase));view.render(rig.snapshot(),rig.phase);hud();if(frameTime>=1){$('fps').textContent=Math.round(frameCount/frameTime)+' FPS';frameCount=0;frameTime=0;}requestAnimationFrame(frame);}catch(e){fail(e);}
 }
 async function boot(){
@@ -32,6 +32,7 @@ async function boot(){
   window.addEventListener('blur',clear);document.addEventListener('visibilitychange',clear);
   document.addEventListener('contextmenu',e=>e.preventDefault());
   $('drop').addEventListener('click',()=>{sound.unlock();sound.click();active.clear();keys.clear();rig.drop();hud();});
+  $('angle').addEventListener('click',()=>{const top=$('angle').getAttribute('aria-pressed')!=='true';$('angle').setAttribute('aria-pressed',String(top));$('angle').textContent=top?'Спереди':'Сверху';$('angle').setAttribute('aria-label',top?'Ракурс спереди':'Ракурс сверху');view.setAngle(top);});
   $('sound').addEventListener('click',()=>{const next=$('sound').getAttribute('aria-pressed')!=='true';$('sound').setAttribute('aria-pressed',String(next));sound.setEnabled(next);});
   fetch('./build-meta.json',{cache:'no-store'}).then(r=>r.json()).then(m=>{$('build').textContent='L2 · '+m.head.slice(0,7);}).catch(()=>{});
   for(const b of document.querySelectorAll('[data-fixture]'))b.addEventListener('click',()=>reset(b.dataset.fixture));

@@ -9,15 +9,15 @@ import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {HemisphericLight} from '@babylonjs/core/Lights/hemisphericLight.js';
 import {DirectionalLight} from '@babylonjs/core/Lights/directionalLight.js';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
-import {cabinet,physicalArt,BACKGROUND,CAMERA,cameraExtent} from './art.mjs';
+import {cabinet,physicalArt,BACKGROUND,CAMERA,TOP_CAMERA,cameraExtent} from './art.mjs';
 export function createView(canvas){
  const engine=new Engine(canvas,true,{preserveDrawingBuffer:false,stencil:false,adaptToDeviceRatio:false});
  engine.setHardwareScalingLevel(1/Math.min(window.devicePixelRatio||1,1.5));
  const scene=new Scene(engine);scene.useRightHandedSystem=true;const bg=Color3.FromHexString(BACKGROUND);scene.clearColor=new Color4(bg.r,bg.g,bg.b,1);
  const camera=new FreeCamera('view',new Vector3(...CAMERA.position),scene);camera.setTarget(new Vector3(...CAMERA.target));camera.mode=Camera.ORTHOGRAPHIC_CAMERA;camera.minZ=.1;camera.maxZ=30;
- const hemi=new HemisphericLight('soft',new Vector3(0,1,0),scene);hemi.intensity=.95;hemi.groundColor=Color3.FromHexString('#a88e82');
- const light=new DirectionalLight('warm',new Vector3(3,-6,-4),scene);light.diffuse=Color3.FromHexString('#fff2dc');light.intensity=.9;
- const fill=new DirectionalLight('fill',new Vector3(-3,-3,4),scene);fill.diffuse=Color3.FromHexString('#ffe6f4');fill.intensity=.3;
+ const hemi=new HemisphericLight('soft',new Vector3(0,1,0),scene);hemi.intensity=.60;hemi.groundColor=Color3.FromHexString('#a88e82');
+ const light=new DirectionalLight('warm',new Vector3(3,-6,-4),scene);light.diffuse=Color3.FromHexString('#fff2dc');light.intensity=.55;
+ const fill=new DirectionalLight('fill',new Vector3(-3,-3,4),scene);fill.diffuse=Color3.FromHexString('#ffe6f4');fill.intensity=.17;
  const meshes=new Map();let seq=0;
  function mesh(p){
   const name='art-'+seq++;let m;
@@ -32,12 +32,12 @@ export function createView(canvas){
  const decor=new TransformNode('cabinet',scene);for(const p of cabinet)mesh(p).parent=decor;
  const cable=mesh({kind:'tube',size:[.019,1,.019],position:[0,0,0],color:'#6e5d60'});
  const carriage=mesh({kind:'box',size:[.27,.09,2.0],position:[0,2.30,0],color:'#c6a67d'});
- const aim=MeshBuilder.CreateTorus('aim',{diameter:.40,thickness:.015,tessellation:40},scene);const am=new StandardMaterial('aim-mat',scene);am.diffuseColor=Color3.FromHexString('#9a6f9e');am.emissiveColor=am.diffuseColor.scale(.5);am.alpha=.85;aim.material=am;aim.position.y=.044;
+ const aim=MeshBuilder.CreateTorus('aim',{diameter:.56,thickness:.018,tessellation:40},scene);const am=new StandardMaterial('aim-mat',scene);am.diffuseColor=Color3.FromHexString('#9a6f9e');am.emissiveColor=am.diffuseColor.scale(.5);am.alpha=.85;aim.material=am;aim.position.y=.044;
  function make(i){const root=new TransformNode(i.id,scene);root.rotationQuaternion=new Quaternion();for(const p of physicalArt(i))mesh(p).parent=root;meshes.set(i.id,root);return root;}
  function remove(m){for(const child of m.getChildMeshes())child.dispose(false,true);m.dispose();}
  function resize(){engine.resize();const aspect=Math.max(1,canvas.clientWidth)/Math.max(1,canvas.clientHeight),e=cameraExtent(aspect);camera.orthoLeft=-e*aspect;camera.orthoRight=e*aspect;camera.orthoTop=e;camera.orthoBottom=-e;}
  resize();
- return {resize,render(items,phase='idle'){const live=new Set(items.map(i=>i.id));for(const [id,m] of meshes)if(!live.has(id)){remove(m);meshes.delete(id);}
+ return {resize,setAngle(top){const p=top?TOP_CAMERA:CAMERA;camera.position.set(...p.position);camera.setTarget(new Vector3(...p.target));},render(items,phase='idle'){const live=new Set(items.map(i=>i.id));for(const [id,m] of meshes)if(!live.has(id)){remove(m);meshes.delete(id);}
   for(const i of items){const m=meshes.get(i.id)||make(i),p=i.position,q=i.rotation;m.position.set(p.x,p.y,p.z);m.rotationQuaternion.set(q.x,q.y,q.z,q.w);
    if(i.id==='head'){const top=2.30,h=Math.max(.035,top-p.y-.08);cable.scaling.y=h;cable.position.set(p.x,top-h/2,p.z);carriage.position.x=p.x;aim.position.x=p.x;aim.position.z=p.z;aim.setEnabled(phase==='idle');}}
   scene.render();
