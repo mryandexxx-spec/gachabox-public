@@ -6,7 +6,7 @@ export const CENTER=Object.freeze({x:.40,z:0});
 export const RECEIVER=Object.freeze({minX:-1.50,maxX:-.68,minZ:-1.05,maxZ:1.05,maxY:.55});
 const HOME_Y=2.08, LOW_Y=.60, OPEN=.55, CLOSED=.31, RECEIVE_X=-1.08;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const lerp=(a,b,t)=>a+(b-a)*t;
+const lerp=(a,b,t)=>t<=0?a:t>=1?b:a+(b-a)*t;
 const unit=v=>Number.isFinite(v)?clamp(v,-1,1):0;
 const yaw=a=>({x:0,y:Math.sin(a/2),z:0,w:Math.cos(a/2)});
 const identity={x:0,y:0,z:0,w:1};
