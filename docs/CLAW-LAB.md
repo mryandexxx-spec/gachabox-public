@@ -1,5 +1,5 @@
 # GACHA-02 — public technical contract
-Status: READY, not implemented.
+Status: R8e playable, initial automated and subjective device checks passed; final L3 technical qualification underway. Three.js + Rapier preferred. See [laboratory evidence](LAB-L2.md).
 
 L0: Compare a small set of free and compatible 3D/physics candidates (Babylon.js, Three.js with physics, PlayCanvas are examples, not dependencies). Verify version, license, browser compatibility, ES modules, static hosting and feasible touch support. Do not select by reputation alone.
 

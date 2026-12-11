@@ -56,14 +56,55 @@ try{
    const after=await page.evaluate(()=>window.labState());assert.ok(after.x>before.x+.04&&after.z>before.z+.04,engine+' diagonal pointer');
    await page.waitForTimeout(250);const stopped=await page.evaluate(()=>window.labState());assert.ok(Math.hypot(stopped.x-after.x,stopped.z-after.z)<.04,engine+' pointer release');
   }
+  // Test the production visibilitychange handler with a simulated hidden flag;
+  // this is not native iOS backgrounding or a thermal benchmark.
+  async function hide(){
+   return page.evaluate(()=>{
+    Object.defineProperty(document,'hidden',{configurable:true,value:true});
+    document.dispatchEvent(new Event('visibilitychange'));return window.labState();
+   });
+  }
+  async function show(){
+   return page.evaluate(()=>{
+    delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));
+    return new Promise(resolve=>requestAnimationFrame(()=>resolve(window.labState())));
+   });
+  }
+  const movingFrom=await page.evaluate(()=>window.labState().x);
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForFunction(x=>window.labState().x<x-.04,movingFrom,{timeout:5000});
+  const hiddenIdle=await hide();await page.waitForTimeout(300);
+  assert.deepEqual(await page.evaluate(()=>window.labState()),hiddenIdle,engine+' hidden idle freeze');
+  await show();await page.waitForTimeout(300);
+  const resumedIdle=await page.evaluate(()=>window.labState());
+  assert.equal(resumedIdle.x,hiddenIdle.x,engine+' stale movement must clear');
+  assert.equal(resumedIdle.z,hiddenIdle.z);
+  await page.keyboard.up('ArrowLeft');
   await page.locator('[data-fixture=center]').tap();await page.locator('#drop').tap();
+  await page.waitForFunction(()=>window.labState().phase==='descend'&&window.labState().visual.head.y<2.0,null,{timeout:8000});
+  const hiddenDrop=await hide();assert.equal(hiddenDrop.attempts,1);
+  await page.waitForTimeout(600);
+  assert.deepEqual(await page.evaluate(()=>window.labState()),hiddenDrop,engine+' hidden active attempt freeze');
+  const firstFrame=await show();
+  assert.deepEqual(firstFrame,hiddenDrop,engine+' no elapsed-time catch-up on first resumed frame');
   await page.waitForFunction(()=>window.labState().phase==='idle'&&window.labState().attempts===1,null,{timeout:45000});
+  console.log('LIFECYCLE_SMOKE '+browserName+' '+engine+' PASS (simulated visibilitychange; real input cleared; paused attempt resumed)');
   const capture=await page.evaluate(()=>window.labState());assert.equal(capture.wins,1,engine+' actual capture');assert.equal(capture.remaining,0);assert.ok(!('rose' in capture.visual),engine+' collected object removed from scene');
   await page.setViewportSize({width:320,height:568});assert.equal(await fits(),true);await page.setViewportSize({width:390,height:844});
   await page.locator('[data-fixture=empty]').tap();await aid.tap();await page.waitForFunction(()=>window.labState().aimVisible===true);await page.locator('#drop').tap();
   await page.waitForFunction(()=>window.labState().phase!=='idle'&&window.labState().aimVisible===false);
   await page.waitForFunction(()=>window.labState().phase==='idle'&&window.labState().attempts===1,null,{timeout:45000});
   assert.equal(await page.evaluate(()=>window.labState().wins),0);await page.waitForFunction(()=>window.labState().aimVisible===true);await aid.tap();await page.waitForFunction(()=>window.labState().aimVisible===false);assert.deepEqual(errors,[]);
+  const emptyKeys=await page.evaluate(()=>Object.keys(window.labState().visual).sort());
+  for(let i=0;i<4;i++){
+   await page.locator('[data-fixture=mixed]').tap();
+   await page.waitForFunction(n=>window.labState().remaining===6&&Object.keys(window.labState().visual).length===n+6,emptyKeys.length);
+   await page.locator('[data-fixture=empty]').tap();
+   await page.waitForFunction(n=>window.labState().remaining===0&&Object.keys(window.labState().visual).length===n,emptyKeys.length);
+   assert.deepEqual(await page.evaluate(()=>Object.keys(window.labState().visual).sort()),emptyKeys,engine+' reset object registry');
+  }
+  assert.deepEqual(errors,[]);
+  console.log('RESET_SMOKE '+browserName+' '+engine+' PASS (4 mixed/empty cycles, stable visual roots; no heap claim)');
   console.log('RENDERER_SMOKE '+browserName+' '+engine+' PASS (emulated browser, not iPhone)');await page.close();
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

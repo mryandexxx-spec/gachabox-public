@@ -1,5 +1,5 @@
 # START HERE
-Status (2026-12-12): design/documentation baseline; GACHA-02 ready to begin. No selected engine, runtime, dependencies, deployed app, or passed runtime tests yet.
+Status (2026-12-12): GACHA-02 playable R8e laboratory (20/20 focused tests, four browser/renderer combinations, published Pages). Three.js + Rapier preferred for subsequent implementation; final L3 checks pending at this source revision. See [L1/L2 evidence](LAB-L2.md).
 
 Read in order: [AGENTS](../AGENTS.md), [Project brief](PROJECT-BRIEF.md), [Technical roadmap](TECH-ROADMAP.md), [Claw lab](CLAW-LAB.md), [CFD-Lite](CFD-LITE.md), [Art direction](ART-DIRECTION-SUMMARY.md).
 

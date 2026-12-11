@@ -109,3 +109,21 @@ test('a centered prize at each fixed rail corner can be captured without changin
  }
  console.log('FIXED_EDGE_PROBE '+JSON.stringify(cases));
 });
+
+
+test('six real awarded captures release rigid bodies and colliders without accumulating handles',()=>{
+ const r=new ClawRig('empty');
+ const counts=()=>({bodies:r.world.bodies.len(),colliders:r.world.colliders.len(),items:r.items.size,prizes:r.prizes.size});
+ try{
+  const baseline=counts();
+  for(let i=0;i<6;i++){
+   addProbe(r,'repeat-'+i,'ball',[.23],[.4,.28,0],.85);
+   assert.deepEqual(counts(),{bodies:baseline.bodies+1,colliders:baseline.colliders+1,items:baseline.items+1,prizes:1});
+   assert.ok(r.drop());finish(r);
+   assert.equal(r.wins,i+1);assert.equal(r.attempts,i+1);
+   assert.deepEqual(counts(),baseline,'awarded prize must release physics and scene registry handles');
+  }
+  console.log('HANDLE_CLEANUP '+JSON.stringify({cycles:6,baseline,final:counts()}));
+ }finally{r.dispose();r.dispose();}
+ assert.equal(r.items.size,0);assert.equal(r.prizes.size,0);
+});
