@@ -23,7 +23,9 @@ const fixtures={
  {id:'rose',shape:'ball',size:[.23],position:[.40,.28,0],color:'#d99eaf',density:.85},
  {id:'lavender',shape:'box',size:[.34,.33,.32],position:[.83,.23,.49],color:'#b7accf',density:1.2},
  {id:'honey',shape:'ball',size:[.19],position:[.18,.25,-.53],color:'#dab886',density:.65},
- {id:'cream',shape:'box',size:[.33,.27,.39],position:[1.02,.22,-.43],color:'#f0dfc8',density:1.3}
+ {id:'cream',shape:'box',size:[.33,.27,.39],position:[1.02,.22,-.43],color:'#f0dfc8',density:1.3},
+ {id:'mint',shape:'ball',size:[.18],position:[.99,.23,.02],color:'#a9c7bc',density:.95},
+ {id:'berry',shape:'ball',size:[.18],position:[-.10,.23,.48],color:'#c6a9d4',density:.75}
  ]};
 export class ClawRig{
  constructor(fixture='center'){
@@ -120,7 +122,7 @@ export class ClawRig{
   return [...this.items.values()].map(({body,position,rotation,id,shape,size,color,prize})=>({id,shape,size,color,prize:!!prize,position:body?body.translation():position,rotation:body?body.rotation():rotation}));
  }
  diagnostics(){
-  return {phase:this.phase,x:this.x,z:this.z,attempts:this.attempts,wins:this.wins,lastWin:this.lastWin,remaining:this.prizes.size,peak:{...this.peak},initial:{...this.lifts}};
+  return {phase:this.phase,x:this.x,z:this.z,attempts:this.attempts,wins:this.wins,lastWin:this.lastWin,remaining:this.prizes.size,peak:{...this.peak},initial:{...this.lifts},positions:Object.fromEntries([...this.prizes].map(([id,p])=>{const t=p.body.translation();return [id,{x:t.x,y:t.y,z:t.z}]}))};
  }
  dispose(){if(this.disposed)return;this.disposed=true;this.items.clear();this.prizes.clear();this.world.free();}
 }
