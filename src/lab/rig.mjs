@@ -100,7 +100,7 @@ export class ClawRig{
   if(this.disposed)throw Error('disposed');
   if(this.phase==='idle')this.move(dx,dz);
   else{
-   const phase=this.phase,d=durations[phase];this.elapsed+=DT;const t=clamp(this.elapsed/d,0,1);
+   const phase=this.phase,d=durations[phase];this.elapsed+=DT;const t=this.elapsed+1e-8>=d?1:clamp(this.elapsed/d,0,1);
    if(phase==='descend')this.y=lerp(HOME_Y,LOW_Y,t);
    if(phase==='grip')this.radius=lerp(OPEN,CLOSED,t);
    if(phase==='ascend')this.y=lerp(LOW_Y,HOME_Y,t);
