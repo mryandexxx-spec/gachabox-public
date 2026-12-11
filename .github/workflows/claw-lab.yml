@@ -33,7 +33,12 @@ jobs:
           git show 4e814f72dfa7014ec836d1ee9ba3d948257aea41:src/lab/rig.mjs > src/lab/.baseline-r6.mjs
           node scripts/baseline-release.mjs
           rm src/lab/.baseline-r6.mjs
-      - run: npm test
+      - name: Physics and control tests
+        id: physics
+        run: npm test
+      - name: Diagnose fixed mechanical alternatives if physics fails
+        if: failure() && steps.physics.outcome == 'failure'
+        run: node scripts/calibrate-jaw.mjs
       - run: npm run build
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run smoke
