@@ -7,4 +7,4 @@ GACHA-05: collection album, displays, room, dioramas, photo mode.
 GACHA-06: integrate economy, unlocks, progress and versioned local saves; add machines and small optional activities in stages.
 GACHA-07: comfort, polish, device qualification and release preparation.
 
-Current stage: GACHA-02 READY. Pages intended but not configured/verified by this documentation commit. No runtime, asset catalog, CI or production engine exists yet.
+Current stage: GACHA-02 L3 qualification. R8e deployed laboratory exists; Three.js + Rapier is the preferred stack for subsequent stages. Babylon.js remains a laboratory comparison. GACHA-03 follows final L3 and merge; no production toy catalog or complete economy/saves yet.

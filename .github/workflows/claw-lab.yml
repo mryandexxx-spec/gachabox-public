@@ -1,0 +1,91 @@
+name: Claw lab
+on:
+  pull_request:
+    paths:
+      - 'src/lab/**'
+      - 'lab/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'package*.json'
+      - '.github/workflows/claw-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: claw-lab-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      LAB_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - name: Reproduce R6 release behavior using exact historical rig
+        run: |
+          git show 4e814f72dfa7014ec836d1ee9ba3d948257aea41:src/lab/rig.mjs > src/lab/.baseline-r6.mjs
+          node scripts/baseline-release.mjs
+          rm src/lab/.baseline-r6.mjs
+      - name: Physics and control tests
+        id: physics
+        run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run smoke
+      - run: LAB_BROWSER=webkit npm run smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab-proof
+          path: lab-proof/
+          retention-days: 3
+          if-no-files-found: ignore
+      - name: Include visual proof in static preview
+        run: |
+          mkdir -p dist/proof
+          cp lab-proof/chromium-three.png lab-proof/chromium-babylon.png lab-proof/chromium-three-top.png lab-proof/chromium-babylon-top.png dist/proof/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lab-preview
+          path: dist/
+          include-hidden-files: true
+          retention-days: 3
+  publish-preview:
+    needs: qualify
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/gacha-02-l0-physics-lab'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: lab-preview
+          path: ${{ runner.temp }}/lab-preview
+      - name: Publish tested static preview, not main
+        env:
+          LAB_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test -f .gachabox-preview
+          test -f "$RUNNER_TEMP/lab-preview/index.html"
+          test -f "$RUNNER_TEMP/lab-preview/.nojekyll"
+          test -f "$RUNNER_TEMP/lab-preview/licenses/README.txt"
+          node -e 'if(require(process.env.RUNNER_TEMP+"/lab-preview/build-meta.json").head!==process.env.LAB_HEAD)process.exit(1)'
+          git rm -rf --ignore-unmatch .
+          cp -a "$RUNNER_TEMP/lab-preview/." .
+          printf '%s\n' 'GachaBox isolated laboratory preview' > .gachabox-preview
+          git add -A
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --cached --quiet; then git commit -m "preview: $LAB_HEAD"; git push origin HEAD:gh-pages; fi
