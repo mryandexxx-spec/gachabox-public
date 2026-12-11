@@ -1,0 +1,126 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+
+export const DT=1/60;
+export const LIMITS=Object.freeze({minX:0,maxX:.80,minZ:-.42,maxZ:.42});
+export const CENTER=Object.freeze({x:.40,z:0});
+export const RECEIVER=Object.freeze({minX:-1.50,maxX:-.68,minZ:-1.05,maxZ:1.05,maxY:.55});
+const HOME_Y=2.08, LOW_Y=.60, OPEN=.55, CLOSED=.31, RECEIVE_X=-1.08;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const unit=v=>Number.isFinite(v)?clamp(v,-1,1):0;
+const yaw=a=>({x:0,y:Math.sin(a/2),z:0,w:Math.cos(a/2)});
+const identity={x:0,y:0,z:0,w:1};
+const durations={descend:1.45,grip:.8,ascend:1.65,travel:1.45,release:.7,settle:1.8,return:1.45};
+let initPromise;
+export function initPhysics(){return initPromise??=RAPIER.init();}
+export function receiverContains(p,margin){
+ return Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z)&&p.x-margin>=RECEIVER.minX&&p.x+margin<=RECEIVER.maxX&&p.z-margin>=RECEIVER.minZ&&p.z+margin<=RECEIVER.maxZ&&p.y>=0&&p.y+margin<=RECEIVER.maxY;
+}
+const fixtures={
+ center:[{id:'rose',shape:'ball',size:[.23],position:[.4,.28,0],color:'#d99eaf',density:.85}],
+ empty:[],
+ mixed:[
+ {id:'rose',shape:'ball',size:[.23],position:[.40,.28,0],color:'#d99eaf',density:.85},
+ {id:'lavender',shape:'box',size:[.34,.33,.32],position:[.83,.23,.49],color:'#b7accf',density:1.2},
+ {id:'honey',shape:'ball',size:[.19],position:[.18,.25,-.53],color:'#dab886',density:.65},
+ {id:'cream',shape:'box',size:[.33,.27,.39],position:[1.02,.22,-.43],color:'#f0dfc8',density:1.3}
+ ]};
+export class ClawRig{
+ constructor(fixture='center'){
+  if(!Object.hasOwn(fixtures,fixture))throw Error('unknown fixture');
+  this.fixture=fixture;this.world=new RAPIER.World({x:0,y:-9.81,z:0});this.world.timestep=DT;
+  this.world.numSolverIterations=8;
+  this.items=new Map();this.prizes=new Map();this.attempts=0;this.wins=0;this.lastWin=0;this.phase='idle';this.elapsed=0;this.x=CENTER.x;this.z=CENTER.z;this.y=HOME_Y;this.radius=OPEN;this.aim={x:this.x,z:this.z};this.eligible=new Set();this.lifts={};this.peak={};this.disposed=false;
+  this.fixed('floor',[3.12,.12,2.22],[0,-.06,0],'#dfc4ae');
+  this.fixed('left',[.08,.40,2.22],[-1.54,.20,0],'#d4a9ac');
+  this.fixed('right',[.08,.40,2.22],[1.54,.20,0],'#d4a9ac');
+  this.fixed('back',[3.12,.45,.08],[0,.225,-1.09],'#d4a9ac');
+  this.fixed('front',[3.12,.32,.08],[0,.16,1.09],'#d4a9ac');
+  this.fixed('divider',[.08,.29,2.10],[-.64,.145,0],'#b79786');
+  // Receiver overlay is decoration only, not a second collider.
+  this.items.set('receiver-mat',{id:'receiver-mat',shape:'box',size:[.78,.008,2.02],color:'#b7accf',position:{x:-1.07,y:.005,z:0},rotation:identity});
+  for(const spec of fixtures[fixture])this.spawn(spec);
+  this.makeJaw('head',[.40,.16,.40],'#c9a477');
+  for(let i=0;i<3;i++){this.makeJaw('finger'+i,[.12,.40,.17],'#c9a477');this.makeJaw('toe'+i,[.28,.095,.19],'#d9b786');}
+  this.pose(true);
+  for(let i=0;i<90;i++)this.world.step();
+ }
+ fixed(id,size,xyz,color){
+  const [x,y,z]=xyz,b=this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,y,z));
+  this.world.createCollider(RAPIER.ColliderDesc.cuboid(...size.map(v=>v/2)).setFriction(.8).setRestitution(.02),b);
+  this.items.set(id,{id,body:b,shape:'box',size,color});
+ }
+ spawn(spec){
+  const [x,y,z]=spec.position;
+  const b=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x,y,z).setCcdEnabled(true).setLinearDamping(.25).setAngularDamping(.4));
+  let desc=spec.shape==='ball'?RAPIER.ColliderDesc.ball(spec.size[0]):RAPIER.ColliderDesc.cuboid(...spec.size.map(v=>v/2));
+  this.world.createCollider(desc.setDensity(spec.density).setFriction(.9).setRestitution(.03),b);
+  const margin=spec.shape==='ball'?spec.size[0]:Math.hypot(...spec.size)/2;
+  const item={id:spec.id,body:b,shape:spec.shape,size:spec.size,color:spec.color,margin,prize:true};
+  this.prizes.set(item.id,item);this.items.set(item.id,item);
+ }
+ makeJaw(id,size,color){
+  const b=this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
+  this.world.createCollider(RAPIER.ColliderDesc.cuboid(...size.map(v=>v/2)).setFriction(1.0).setRestitution(0),b);
+  this.items.set(id,{id,body:b,shape:'box',size,color});
+ }
+ pose(initial=false){
+  const put=(id,p,q)=>{const b=this.items.get(id).body;if(initial){b.setTranslation(p,true);b.setRotation(q,true);}else{b.setNextKinematicTranslation(p);b.setNextKinematicRotation(q);}};
+  put('head',{x:this.x,y:this.y,z:this.z},identity);
+  for(let i=0;i<3;i++){
+   const a=i*Math.PI*2/3,c=Math.cos(a),s=Math.sin(a),q=yaw(-a);
+   put('finger'+i,{x:this.x+c*this.radius,y:this.y-.26,z:this.z+s*this.radius},q);
+   put('toe'+i,{x:this.x+c*(this.radius-.09),y:this.y-.51,z:this.z+s*(this.radius-.09)},q);
+  }
+ }
+ move(dx,dz){
+  if(this.phase!=='idle')return false;
+  this.x=clamp(this.x+unit(dx)*DT*.78,LIMITS.minX,LIMITS.maxX);
+  this.z=clamp(this.z+unit(dz)*DT*.78,LIMITS.minZ,LIMITS.maxZ);return true;
+ }
+ drop(){
+  if(this.phase!=='idle')return false;
+  this.attempts++;this.lastWin=0;this.aim={x:this.x,z:this.z};
+  this.eligible=new Set();this.lifts={};this.peak={};
+  for(const [id,p] of this.prizes){const t=p.body.translation();if(!receiverContains(t,p.margin))this.eligible.add(id);this.peak[id]=t.y;this.lifts[id]=t.y;}
+  this.phase='descend';this.elapsed=0;return true;
+ }
+ next(phase){this.phase=phase;this.elapsed=0;}
+ award(){
+  // Only previously outside prizes physically settled inside receiver can be counted.
+  // Never teleport, attach, select, or modify a dynamic prize to manufacture a win.
+  for(const [id,p] of this.prizes){
+   const t=p.body.translation(),v=p.body.linvel();
+   if(this.eligible.has(id)&&receiverContains(t,p.margin)&&Math.hypot(v.x,v.y,v.z)<.35){
+    this.lastWin++;this.wins++;this.eligible.delete(id);this.world.removeRigidBody(p.body);this.prizes.delete(id);this.items.delete(id);
+   }
+  }
+ }
+ tick(dx=0,dz=0){
+  if(this.disposed)throw Error('disposed');
+  if(this.phase==='idle')this.move(dx,dz);
+  else{
+   const phase=this.phase,d=durations[phase];this.elapsed+=DT;const t=clamp(this.elapsed/d,0,1);
+   if(phase==='descend')this.y=lerp(HOME_Y,LOW_Y,t);
+   if(phase==='grip')this.radius=lerp(OPEN,CLOSED,t);
+   if(phase==='ascend')this.y=lerp(LOW_Y,HOME_Y,t);
+   if(phase==='travel'){this.x=lerp(this.aim.x,RECEIVE_X,t);this.z=lerp(this.aim.z,0,t);}
+   if(phase==='release')this.radius=lerp(CLOSED,OPEN,t);
+   if(phase==='return'){this.x=lerp(RECEIVE_X,this.aim.x,t);this.z=lerp(0,this.aim.z,t);}
+  }
+  this.pose();this.world.step();
+  if(this.phase==='idle')return;
+  for(const [id,p] of this.prizes)this.peak[id]=Math.max(this.peak[id]??-Infinity,p.body.translation().y);
+  if(this.elapsed+1e-8<durations[this.phase])return;
+  const sequence={descend:'grip',grip:'ascend',ascend:'travel',travel:'release',release:'settle',settle:'return',return:'idle'};
+  if(this.phase==='settle')this.award();
+  this.next(sequence[this.phase]);
+ }
+ snapshot(){
+  return [...this.items.values()].map(({body,position,rotation,id,shape,size,color,prize})=>({id,shape,size,color,prize:!!prize,position:body?body.translation():position,rotation:body?body.rotation():rotation}));
+ }
+ diagnostics(){
+  return {phase:this.phase,x:this.x,z:this.z,attempts:this.attempts,wins:this.wins,lastWin:this.lastWin,remaining:this.prizes.size,peak:{...this.peak},initial:{...this.lifts}};
+ }
+ dispose(){if(this.disposed)return;this.disposed=true;this.items.clear();this.prizes.clear();this.world.free();}
+}
