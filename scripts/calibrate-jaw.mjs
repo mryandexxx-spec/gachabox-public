@@ -9,16 +9,19 @@ const suite=await readFile('tests/rig.test.mjs','utf8');
 const current=source.match(/const TOE_LENGTH=(\.[0-9]+),/);
 if(!current)throw Error('missing toe length');
 const candidates=[
- {toe:.23,friction:.72},{toe:.21,friction:.72},{toe:.20,friction:.72},
- {toe:.22,friction:.64},{toe:.24,friction:.64},{toe:.23,friction:.64},
- {toe:.21,friction:.64},{toe:.24,friction:.56},
- {toe:.20,friction:.64},{toe:.22,friction:.56}
+ {toe:.24,closed:.32,friction:.72},{toe:.24,closed:.325,friction:.72},
+ {toe:.24,closed:.33,friction:.72},{toe:.24,closed:.335,friction:.72},
+ {toe:.24,closed:.345,friction:.72},{toe:.24,closed:.35,friction:.72},
+ {toe:.24,closed:.36,friction:.72},{toe:.24,closed:.37,friction:.72},
+ {toe:.24,closed:.33,friction:.64},{toe:.24,closed:.34,friction:.64},
+ {toe:.24,closed:.35,friction:.64},{toe:.24,closed:.36,friction:.64},
+ {toe:.22,closed:.34,friction:.72},{toe:.22,closed:.35,friction:.72}
 ];
 const results=[];
 for(const [i,p] of candidates.entries()){
  const mod='src/lab/.trial-'+i+'.mjs',test='tests/.trial-'+i+'.mjs';
  try{
-  const candidate=source.replace(current[0],'const TOE_LENGTH='+p.toe+',').replaceAll('.setFriction(.72)','.setFriction('+p.friction+')');
+  const candidate=source.replace(current[0],'const TOE_LENGTH='+p.toe+',').replace(/CLOSED=\.[0-9]+,/, 'CLOSED='+p.closed+',').replaceAll('.setFriction(.72)','.setFriction('+p.friction+')');
   await writeFile(mod,candidate);await writeFile(test,suite.replace('../src/lab/rig.mjs','../'+mod));
   const run=spawnSync(process.execPath,['--test',test],{encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024});
   const out=(run.stdout||'')+'\n'+(run.stderr||'');

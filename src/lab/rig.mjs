@@ -4,8 +4,8 @@ export const DT=1/60;
 export const CENTER=Object.freeze({x:.40,z:0});
 export const RECEIVER=Object.freeze({minX:-1.74,maxX:-.77,minZ:-1.27,maxZ:1.27,maxY:.55});
 export const OPEN_RADIUS=.55;
-const HOME_Y=2.08, LOW_Y=.60, OPEN=OPEN_RADIUS, CLOSED=.31, RECEIVE_X=-1.08;
-const TOE_LENGTH=.22, TOE_PIVOT=.03, TOE_FOLD=Math.PI*85/180;
+const HOME_Y=2.08, LOW_Y=.60, OPEN=OPEN_RADIUS, CLOSED=.34, RECEIVE_X=-1.08;
+const TOE_LENGTH=.24, TOE_PIVOT=.03, TOE_FOLD=Math.PI*85/180;
 const MIXED_HOME={x:-.25,z:0};
 // Clearance envelope of a toe across its entire folding sweep.
 export const JAW_ENVELOPES=Object.freeze([[0,.06,.085],[-.068,.146,.095]].map(Object.freeze));
