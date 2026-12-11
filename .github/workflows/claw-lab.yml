@@ -25,15 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Lock dependencies
-        run: |
-          if [ ! -f package-lock.json ]; then
-            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-            echo LOCKFILE_BEGIN
-            cat package-lock.json
-            echo LOCKFILE_END
-          fi
-          npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps chromium webkit
@@ -46,6 +38,10 @@ jobs:
           path: lab-proof/
           retention-days: 3
           if-no-files-found: ignore
+      - name: Include visual proof in static preview
+        run: |
+          mkdir -p dist/proof
+          cp lab-proof/chromium-three.png lab-proof/chromium-babylon.png dist/proof/
       - uses: actions/upload-artifact@v4
         with:
           name: lab-preview

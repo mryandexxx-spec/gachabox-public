@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 
 export const DT=1/60;
-export const LIMITS=Object.freeze({minX:0,maxX:.80,minZ:-.42,maxZ:.42});
+export const LIMITS=Object.freeze({minX:-.28,maxX:1.12,minZ:-.68,maxZ:.68});
 export const CENTER=Object.freeze({x:.40,z:0});
 export const RECEIVER=Object.freeze({minX:-1.50,maxX:-.68,minZ:-1.05,maxZ:1.05,maxY:.55});
 const HOME_Y=2.08, LOW_Y=.60, OPEN=.55, CLOSED=.31, RECEIVE_X=-1.08;
@@ -10,6 +10,21 @@ const lerp=(a,b,t)=>t<=0?a:t>=1?b:a+(b-a)*t;
 const unit=v=>Number.isFinite(v)?clamp(v,-1,1):0;
 const yaw=a=>({x:0,y:Math.sin(a/2),z:0,w:Math.cos(a/2)});
 const identity={x:0,y:0,z:0,w:1};
+// Fixed mechanical clearance, not a probability or attempt-dependent assist.
+// Compute the greatest open radius whose actual box hulls fit the prize compartment.
+export function openRadiusFor(x,z){
+ let max=OPEN;
+ for(let i=0;i<3;i++){const a=i*Math.PI*2/3,c=Math.cos(a),s=Math.sin(a);
+  for(const [offset,hx,hz] of [[0,.06,.085],[-.09,.14,.095]]){
+   const ex=Math.abs(c)*hx+Math.abs(s)*hz,ez=Math.abs(s)*hx+Math.abs(c)*hz;
+   if(c>1e-8)max=Math.min(max,(1.50-x-ex)/c-offset);
+   if(c<-1e-8)max=Math.min(max,(-.60-x+ex)/c-offset);
+   if(s>1e-8)max=Math.min(max,(1.05-z-ez)/s-offset);
+   if(s<-1e-8)max=Math.min(max,(-1.05-z+ez)/s-offset);
+  }
+ }
+ return clamp(max,CLOSED,OPEN);
+}
 const durations={descend:1.45,grip:.8,ascend:1.65,travel:1.45,release:.7,settle:1.8,return:1.45};
 let initPromise;
 export function initPhysics(){return initPromise??=RAPIER.init();}
@@ -69,10 +84,11 @@ export class ClawRig{
  pose(initial=false){
   const put=(id,p,q)=>{const b=this.items.get(id).body;if(initial){b.setTranslation(p,true);b.setRotation(q,true);}else{b.setNextKinematicTranslation(p);b.setNextKinematicRotation(q);}};
   put('head',{x:this.x,y:this.y,z:this.z},identity);
+  const radius=['idle','descend','grip','ascend'].includes(this.phase)?Math.min(this.radius,openRadiusFor(this.x,this.z)):this.radius;
   for(let i=0;i<3;i++){
    const a=i*Math.PI*2/3,c=Math.cos(a),s=Math.sin(a),q=yaw(-a);
-   put('finger'+i,{x:this.x+c*this.radius,y:this.y-.26,z:this.z+s*this.radius},q);
-   put('toe'+i,{x:this.x+c*(this.radius-.09),y:this.y-.51,z:this.z+s*(this.radius-.09)},q);
+   put('finger'+i,{x:this.x+c*radius,y:this.y-.26,z:this.z+s*radius},q);
+   put('toe'+i,{x:this.x+c*(radius-.09),y:this.y-.51,z:this.z+s*(radius-.09)},q);
   }
  }
  move(dx,dz){
@@ -104,7 +120,7 @@ export class ClawRig{
   else{
    const phase=this.phase,d=durations[phase];this.elapsed+=DT;const t=this.elapsed+1e-8>=d?1:clamp(this.elapsed/d,0,1);
    if(phase==='descend')this.y=lerp(HOME_Y,LOW_Y,t);
-   if(phase==='grip')this.radius=lerp(OPEN,CLOSED,t);
+   if(phase==='grip')this.radius=lerp(openRadiusFor(this.x,this.z),CLOSED,t);
    if(phase==='ascend')this.y=lerp(LOW_Y,HOME_Y,t);
    if(phase==='travel'){this.x=lerp(this.aim.x,RECEIVE_X,t);this.z=lerp(this.aim.z,0,t);}
    if(phase==='release')this.radius=lerp(CLOSED,OPEN,t);

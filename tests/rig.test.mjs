@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ClawRig,initPhysics,LIMITS,receiverContains} from '../src/lab/rig.mjs';
+import {ClawRig,initPhysics,LIMITS,receiverContains,openRadiusFor} from '../src/lab/rig.mjs';
 await initPhysics();
 function finish(r){for(let i=0;i<800&&r.phase!=='idle';i++)r.tick();assert.equal(r.phase,'idle');}
 test('real physics: centered body settles on physical floor',()=>{const r=new ClawRig();try{const p=r.prizes.get('rose').body.translation();assert.ok(p.y>.19&&p.y<.27,JSON.stringify(p));}finally{r.dispose();}});
@@ -55,4 +55,17 @@ test('shape and off-axis sweep records lift, escape and receiver outcomes withou
  }finally{r.dispose();}}}
  assert.ok(results.some(x=>x.win===1));assert.ok(results.some(x=>x.win===0));
  console.log('SHAPE_SWEEP '+JSON.stringify(results));
+});
+
+test('extended reach keeps actual open jaw corners within prize compartment at all four corners',()=>{
+ for(const x of [LIMITS.minX,LIMITS.maxX])for(const z of [LIMITS.minZ,LIMITS.maxZ]){
+  const r=openRadiusFor(x,z);assert.ok(r>=.31&&r<=.55);
+  for(let i=0;i<3;i++){const a=i*Math.PI*2/3,c=Math.cos(a),s=Math.sin(a);
+   for(const [o,hx,hz] of [[0,.06,.085],[-.09,.14,.095]]){
+    const px=x+c*(r+o),pz=z+s*(r+o),ex=Math.abs(c)*hx+Math.abs(s)*hz,ez=Math.abs(s)*hx+Math.abs(c)*hz;
+    assert.ok(px-ex>=-.600001&&px+ex<=1.500001&&pz-ez>=-1.050001&&pz+ez<=1.050001,JSON.stringify({x,z,r,px,pz,ex,ez}));
+   }
+  }
+ }
+ assert.equal(openRadiusFor(.4,0),.55);
 });
