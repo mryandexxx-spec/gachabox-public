@@ -7,7 +7,7 @@ const rose='#d9a5ae', cream='#f8e9da', gold='#c2a073', lilac='#b7accf', plum='#7
 export const BACKGROUND='#e9d8c8';
 export const CAMERA={position:[2.15,3.55,7.5],target:[0,1.02,0]};
 export const TOP_CAMERA={position:[.8,6.8,5.6],target:[0,1.02,0]};
-export const cabinet=[
+const originalCabinet=[
  box([3.44,.14,2.46],[0,-.55,0],gold),
  box([3.38,.52,2.41],[0,-.28,0],rose),
  box([3.44,.08,2.47],[0,-.035,0],cream),
@@ -56,6 +56,9 @@ export const cabinet=[
  box([.16,.16,.025],[0,2.57,1.29],rose,{rotation:[0,0,Math.PI/4]}),
  oval([2.20,.025,1.34],[0,-.70,0],'#b4a094')
 ];
+// Expand the actual enclosure, not the toys or claw. Both rendering adapters share this.
+const CABINET_X=1.16,CABINET_Z=1.21;
+export const cabinet=originalCabinet.map(p=>({...p,size:[p.size[0]*CABINET_X,p.size[1],p.size[2]*CABINET_Z],position:[p.position[0]*CABINET_X,p.position[1],p.position[2]*CABINET_Z]}));
 export function physicalArt(i){
  const [a,b,c]=i.size;
  if(i.prize&&i.shape==='ball'){
@@ -100,4 +103,4 @@ export function physicalArt(i){
  if(i.id==='floor'||i.id==='receiver-mat')return []; // matching decorative surfaces above.
  return [box(i.size,[0,0,0],i.id==='divider'?gold:i.color)];
 }
-export function cameraExtent(aspect){return Math.max(2.04,2.10/Math.max(.35,aspect));}
+export function cameraExtent(aspect){return Math.max(2.18,2.43/Math.max(.35,aspect));}

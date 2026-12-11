@@ -2,11 +2,11 @@ import RAPIER from '@dimforge/rapier3d-compat';
 
 export const DT=1/60;
 export const CENTER=Object.freeze({x:.40,z:0});
-export const RECEIVER=Object.freeze({minX:-1.50,maxX:-.68,minZ:-1.05,maxZ:1.05,maxY:.55});
-export const OPEN_RADIUS=.43;
+export const RECEIVER=Object.freeze({minX:-1.74,maxX:-.77,minZ:-1.27,maxZ:1.27,maxY:.55});
+export const OPEN_RADIUS=.55;
 const HOME_Y=2.08, LOW_Y=.60, OPEN=OPEN_RADIUS, CLOSED=.31, RECEIVE_X=-1.08;
 const TOE_LENGTH=.24, TOE_PIVOT=.03, TOE_FOLD=Math.PI*85/180;
-const MIXED_HOME={x:-.20,z:.05};
+const MIXED_HOME={x:-.25,z:0};
 // Clearance envelope of a toe across its entire folding sweep.
 export const JAW_ENVELOPES=Object.freeze([[0,.06,.085],[-.068,.146,.095]].map(Object.freeze));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -16,7 +16,8 @@ const yaw=a=>({x:0,y:Math.sin(a/2),z:0,w:Math.cos(a/2)});
 const identity={x:0,y:0,z:0,w:1};
 // Constant aperture: derive rail stops from the actual full-open claw envelope,
 // including the entire folding-toe sweep. No aperture adjustment when driving.
-const COMPARTMENT={minX:-.60,maxX:1.50,minZ:-1.05,maxZ:1.05},CLEARANCE=.012;
+export const COMPARTMENT=Object.freeze({minX:-.69,maxX:1.74,minZ:-1.27,maxZ:1.27});
+const CLEARANCE=.012;
 function railLimits(radius){
  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
  for(let i=0;i<3;i++){const a=i*Math.PI*2/3,c=Math.cos(a),s=Math.sin(a);
@@ -53,14 +54,14 @@ export class ClawRig{
   this.fixture=fixture;this.world=new RAPIER.World({x:0,y:-9.81,z:0});this.world.timestep=DT;
   this.world.numSolverIterations=8;
   this.items=new Map();this.prizes=new Map();this.attempts=0;this.wins=0;this.lastWin=0;this.phase='idle';this.elapsed=0;this.x=fixture==='mixed'?MIXED_HOME.x:CENTER.x;this.z=fixture==='mixed'?MIXED_HOME.z:CENTER.z;this.y=HOME_Y;this.radius=OPEN;this.aim={x:this.x,z:this.z};this.eligible=new Set();this.lifts={};this.peak={};this.disposed=false;
-  this.fixed('floor',[3.12,.12,2.22],[0,-.06,0],'#dfc4ae');
-  this.fixed('left',[.08,.40,2.22],[-1.54,.20,0],'#d4a9ac');
-  this.fixed('right',[.08,.40,2.22],[1.54,.20,0],'#d4a9ac');
-  this.fixed('back',[3.12,.45,.08],[0,.225,-1.09],'#d4a9ac');
-  this.fixed('front',[3.12,.32,.08],[0,.16,1.09],'#d4a9ac');
-  this.fixed('divider',[.08,.29,2.10],[-.64,.145,0],'#b79786');
+  this.fixed('floor',[3.56,.12,2.62],[0,-.06,0],'#dfc4ae');
+  this.fixed('left',[.08,.40,2.62],[-1.78,.20,0],'#d4a9ac');
+  this.fixed('right',[.08,.40,2.62],[1.78,.20,0],'#d4a9ac');
+  this.fixed('back',[3.56,.45,.08],[0,.225,-1.31],'#d4a9ac');
+  this.fixed('front',[3.56,.32,.08],[0,.16,1.31],'#d4a9ac');
+  this.fixed('divider',[.08,.29,2.54],[-.73,.145,0],'#b79786');
   // Receiver overlay is decoration only, not a second collider.
-  this.items.set('receiver-mat',{id:'receiver-mat',shape:'box',size:[.78,.008,2.02],color:'#b7accf',position:{x:-1.07,y:.005,z:0},rotation:identity});
+  this.items.set('receiver-mat',{id:'receiver-mat',shape:'box',size:[.91,.008,2.46],color:'#b7accf',position:{x:-1.25,y:.005,z:0},rotation:identity});
   for(const spec of fixtures[fixture])this.spawn(spec);
   this.makeJaw('head',[.40,.16,.40],'#c9a477');
   for(let i=0;i<3;i++){this.makeJaw('finger'+i,[.12,.40,.17],'#c9a477');this.makeJaw('toe'+i,[TOE_LENGTH,.095,.19],'#d9b786');}

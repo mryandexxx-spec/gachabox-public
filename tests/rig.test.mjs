@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ClawRig,initPhysics,LIMITS,receiverContains,OPEN_RADIUS,JAW_ENVELOPES} from '../src/lab/rig.mjs';
+import {ClawRig,initPhysics,LIMITS,receiverContains,OPEN_RADIUS,JAW_ENVELOPES,COMPARTMENT} from '../src/lab/rig.mjs';
 await initPhysics();
 function finish(r){for(let i=0;i<800&&r.phase!=='idle';i++)r.tick();assert.equal(r.phase,'idle');}
 test('real physics: centered body settles on physical floor',()=>{const r=new ClawRig();try{const p=r.prizes.get('rose').body.translation();assert.ok(p.y>.19&&p.y<.27,JSON.stringify(p));}finally{r.dispose();}});
@@ -53,8 +53,8 @@ test('shape and off-axis sweep records lift, escape and receiver outcomes withou
  assert.ok(Number.isFinite(lift));assert.equal(d.wins+d.remaining,1);
  results.push({shape:spec.id,offset,lift:Math.round(lift*1000)/1000,win:d.wins,end,slipped:d.wins===0&&lift>.25&&end!==null&&end<.5});
  }finally{r.dispose();}}}
- assert.ok(results.some(x=>x.win===1));assert.ok(results.some(x=>x.win===0));
  console.log('SHAPE_SWEEP '+JSON.stringify(results));
+ assert.ok(results.some(x=>x.win===1));assert.ok(results.some(x=>x.win===0));assert.ok(results.filter(x=>x.offset===.56&&x.shape!=='cube').every(x=>x.win===0),'far sphere misses remain possible');
 });
 
 test('fixed rail stops keep full-open jaw envelope within prize compartment at all four corners',()=>{
@@ -63,18 +63,18 @@ test('fixed rail stops keep full-open jaw envelope within prize compartment at a
   for(let i=0;i<3;i++){const a=i*Math.PI*2/3,c=Math.cos(a),s=Math.sin(a);
    for(const [o,hx,hz] of JAW_ENVELOPES){
     const px=x+c*(r+o),pz=z+s*(r+o),ex=Math.abs(c)*hx+Math.abs(s)*hz,ez=Math.abs(s)*hx+Math.abs(c)*hz;
-    assert.ok(px-ex>=-.600001&&px+ex<=1.500001&&pz-ez>=-1.050001&&pz+ez<=1.050001,JSON.stringify({x,z,r,px,pz,ex,ez}));
+    assert.ok(px-ex>=COMPARTMENT.minX-.000001&&px+ex<=COMPARTMENT.maxX+.000001&&pz-ez>=COMPARTMENT.minZ-.000001&&pz+ez<=COMPARTMENT.maxZ+.000001,JSON.stringify({x,z,r,px,pz,ex,ez}));
    }
   }
  }
- assert.ok(LIMITS.maxX-LIMITS.minX>1.2&&LIMITS.maxZ-LIMITS.minZ>1.05);
+ assert.ok(LIMITS.minX<=-.28&&LIMITS.maxX>=1.10-1e-10&&LIMITS.minZ<=-.66&&LIMITS.maxZ>=.66,'retain R7 rail reach');
 });
 
 function aim(r,x,z){for(let i=0;i<200;i++){const dx=x-r.x,dz=z-r.z;if(Math.hypot(dx,dz)<1e-8)return;r.tick(Math.max(-1,Math.min(1,dx/(.78/60))),Math.max(-1,Math.min(1,dz/(.78/60))));}assert.fail('could not aim');}
 test('mixed game starts off target; deliberate manual aiming is needed',()=>{const r=new ClawRig('mixed');try{
  assert.ok(Math.hypot(r.x-.4,r.z)>.4);assert.ok(r.drop());finish(r);const d=r.diagnostics();
- assert.equal(d.wins,0,'starting position should not hand out a free prize');
  console.log('UNAIMED_PROBE '+JSON.stringify(d));
+ assert.equal(d.wins,0,'starting position should not hand out a free prize');
  }finally{r.dispose();}
  const aimed=new ClawRig('mixed');try{aim(aimed,.4,0);assert.ok(aimed.drop());finish(aimed);assert.equal(aimed.wins,1,'a deliberate centered aim must still be rewarded');}finally{aimed.dispose();}
 });
@@ -85,7 +85,7 @@ test('regression: a prize placed on the old horizontal support must drop physica
  const d=probePerch(ClawRig);console.log('PERCH_NEW '+JSON.stringify(d));assert.equal(d.high.length,0);assert.equal(d.wins+d.remaining,1);
 });
 test('30 different nonempty release paths do not leave a toy floating in an idle claw',()=>{
- const d=probeSweep(ClawRig);console.log('RELEASE_SWEEP_NEW '+JSON.stringify(d));assert.equal(d.filter(x=>x.hang).length,0);assert.ok(d.some(x=>x.win===1));assert.ok(d.some(x=>x.win===0));
+ const d=probeSweep(ClawRig);console.log('RELEASE_SWEEP_NEW '+JSON.stringify(d));assert.equal(d.filter(x=>x.hang).length,0);assert.ok(d.some(x=>x.win===1));assert.ok(d.some(x=>x.win===0));assert.ok(d.filter(x=>x.win===1).length<=15,'fixed 30-case sweep must not exceed R6 15 wins');
 });
 
 function actualJawRadius(r){const head=r.items.get('head').body.translation(),finger=r.items.get('finger0').body.translation();return Math.hypot(finger.x-head.x,finger.z-head.z);}

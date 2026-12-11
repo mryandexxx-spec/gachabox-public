@@ -31,7 +31,7 @@ export function createView(canvas){
  }
  const decor=new TransformNode('cabinet',scene);for(const p of cabinet)mesh(p).parent=decor;
  const cable=mesh({kind:'tube',size:[.019,1,.019],position:[0,0,0],color:'#6e5d60'});
- const carriage=mesh({kind:'box',size:[.27,.09,2.0],position:[0,2.30,0],color:'#c6a67d'});
+ const carriage=mesh({kind:'box',size:[.27,.09,2.42],position:[0,2.30,0],color:'#c6a67d'});
  const aim=MeshBuilder.CreateTorus('aim',{diameter:.56,thickness:.018,tessellation:40},scene);const am=new StandardMaterial('aim-mat',scene);am.diffuseColor=Color3.FromHexString('#9a6f9e');am.emissiveColor=am.diffuseColor.scale(.5);am.alpha=.85;aim.material=am;aim.position.y=.044;
  function make(i){const root=new TransformNode(i.id,scene);root.rotationQuaternion=new Quaternion();for(const p of physicalArt(i))mesh(p).parent=root;meshes.set(i.id,root);return root;}
  function remove(m){for(const child of m.getChildMeshes())child.dispose(false,true);m.dispose();}
