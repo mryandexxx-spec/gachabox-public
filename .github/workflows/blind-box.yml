@@ -1,0 +1,28 @@
+name: Blind box core
+on:
+  pull_request:
+    paths:
+      - 'blind-box/**'
+      - '.github/workflows/blind-box.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: blind-box-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact RNG and session transition tests
+        run: node --test blind-box/test/core.test.mjs
+      - name: Install existing locked browser-test dependencies
+        run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Real browser IndexedDB transactions
+        run: node blind-box/test/browser.mjs
