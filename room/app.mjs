@@ -1,0 +1,156 @@
+import {openRoomStore} from './core/store.mjs';
+import {GEOMETRY,placementVerdict,itemGeometry,canonicalYaw} from './core/placement.mjs';
+import {albumView} from './core/album.mjs';
+import {createGalleryView} from './visual/view.mjs';
+const $=id=>document.getElementById(id),canvas=$('canvas'),rarity={common:'Обычная',rare:'Редкая',ultra:'Ультраредкая',secret:'Секретная'};
+const empty={layout:null,owned:{source:null,items:[]}};
+let store,view,state=empty,mode='browse',draft=null,inspection=null,snap=false,busy=false,error='',epoch=0,closed=false,pointer=null,drag=null,stale=false;
+const fmt={OVERLAP:'Здесь уже стоит игрушка',OUTSIDE_SUPPORT:'Игрушка выходит за край полки',UNOWNED_INSTANCE:'Экземпляр больше не доступен',SOURCE_MISSING:'Коллекция недоступна. Расстановка сохранена.',SOURCE_CHANGED:'Источник коллекции изменился. Расстановка сохранена для восстановления.',SOURCE_ROLLBACK:'Версия коллекции старее сохранённой расстановки.',STALE_LAYOUT:'Расстановка изменена в другой вкладке. Обновлено.',OWNERSHIP_INVALID:'Коллекция повреждена или несовместима.',RESTORE_REQUIRES_EMPTY_DB:'Импорт не заменяет существующую расстановку.'};
+const message=e=>fmt[e?.message||e]||'Не удалось выполнить действие. Повтори попытку.';
+const nameOf=id=>albumView(state.owned,state.layout).cards.find(c=>c.copies.some(x=>x.instanceId===id))?.name||'Игрушка';
+const verdict=()=>draft&&state.layout?placementVerdict(state.layout,state.owned,draft):null;
+const committed=id=>state.layout?.placements.find(p=>p.instanceId===id);
+const el=(tag,cls,text)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(text!==undefined)a.textContent=text;return a;};
+function status(){if(!view)return;const s=view.stats();$('retry').hidden=s.errors===0||stale;$('status').textContent=stale?'Расстановка недоступна':s.errors?'Модель не загрузилась; игрушка сохранена':s.pending?'Загружаем фигурки…':draft?'Позиция не сохранена':mode==='inspect'?'Поворачивай и приближай':state.owned.items.length?'':'Галерея ждёт первые игрушки';}
+function syncScene(){if(view){view.sync({owned:state.owned,layout:state.layout,draft,verdict:verdict(),inspection});status();}}
+function setDisabled(id,disabled){$(id).disabled=!!disabled;}
+function syncEditor(){
+ const selected=draft?.instanceId||'',select=$('instance'),signature=JSON.stringify([state.owned.source?.sessionId,state.owned.source?.revision,state.layout?.revision,state.owned.items.length]);
+ if(select.dataset.signature!==signature){select.replaceChildren(el('option',null,'Выбрать игрушку'));select.options[0].value='';for(const c of albumView(state.owned,state.layout).cards)for(const [i,t] of c.copies.entries()){const o=el('option',null,c.name+' · '+(i+1)+(t.placed?' · на полке':''));o.value=t.instanceId;select.append(o);}select.dataset.signature=signature;}
+ select.value=selected;$('pose-tools').hidden=!draft;$('editor-hint').hidden=!!draft;
+ setDisabled('instance',busy||stale||!state.owned.items.length);setDisabled('auto',busy||stale||!!draft||!state.owned.items.length);
+ setDisabled('editor-done',busy);if(draft){const v=verdict();$('support').value=draft.supportId;$('pos-x').value=String(draft.x);$('pos-z').value=String(draft.z);$('snap').setAttribute('aria-pressed',String(snap));$('verdict').dataset.valid=String(!!v?.valid);$('verdict').textContent=v?.valid?'Можно поставить':message(v?.reason);
+  for(const id of ['support','pos-x','pos-z','rotate','snap','cancel'])setDisabled(id,busy||stale);
+  setDisabled('confirm',busy||stale||!v?.valid);setDisabled('store-toy',busy||stale||!committed(draft.instanceId));
+ }
+}
+function sync(){
+ const a=albumView(state.owned,state.layout);
+ $('unique').textContent=a.unique+'/'+a.totalTypes;$('copies').textContent='Игрушки: '+a.totalCopies;$('placed-count').textContent='На полках: '+a.displayed;
+ $('hint').textContent=stale?'Сохранённая расстановка защищена. Открой сохранения для восстановления.':a.totalCopies?'Коснись игрушки для осмотра или витрины для приближения.':'Открой коробочки, чтобы наполнить галерею.';
+ $('browse').hidden=mode!=='browse';$('editor').hidden=mode!=='arrange';$('inspect').hidden=mode!=='inspect';
+ $('focus').hidden=mode==='inspect';$('focus').textContent=view?.stats().focus==='overview'?'К витрине':'Вся комната';
+ $('scene-label').textContent=mode==='inspect'?'Осмотр':mode==='arrange'?'Обустройство':'Галерея 01';
+ $('error').hidden=!error;$('error').textContent=error;
+ setDisabled('arrange',busy||stale||!state.layout||!state.owned.items.length);setDisabled('album',busy||stale);setDisabled('browse-album',busy||stale);
+ if(mode==='arrange')syncEditor();if(mode==='inspect'){const c=a.cards.find(c=>c.copies.some(t=>t.instanceId===inspection));$('inspect-name').textContent=c?.name||'';$('inspect-meta').textContent=(rarity[c?.rarity]||'')+' · '+(c?.material||'');$('inspect-description').textContent=c?.description||'';}
+ syncScene();
+}
+function cancelDrag(){const id=drag?.id;drag=null;pointer=null;if(id!==undefined&&canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);view?.lock(false);}
+function clearDraft(){cancelDrag();draft=null;}
+function showBrowse(){if(busy)return;clearDraft();inspection=null;mode='browse';view?.setFocus('overview');sync();}
+function showArrange(){if(busy||stale||!state.layout||!state.owned.items.length)return;clearDraft();inspection=null;mode='arrange';view.setFocus('cabinet');sync();}
+function startDraft(id){
+ if(busy||stale||!state.layout||!state.owned.items.some(x=>x.instanceId===id))return;
+ cancelDrag();inspection=null;mode='arrange';const old=committed(id);
+ draft=old?{...old}:{instanceId:id,supportId:GEOMETRY.supports[0].id,x:0,z:0,yaw:0};
+ if(!old){outer:for(const s of GEOMETRY.supports)for(const [x,z] of GEOMETRY.autoAnchors){const p={...draft,supportId:s.id,x,z};if(placementVerdict(state.layout,state.owned,p).valid){draft=p;break outer;}}}
+ view.setFocus('shelf',draft.supportId);sync();
+}
+function updateDraft(p,focus=false){
+ if(!draft||busy)return;draft={...draft,...p};if(focus)view.setFocus('shelf',draft.supportId);syncEditor();syncScene();
+}
+function inspect(id){if(busy||stale||!state.owned.items.some(x=>x.instanceId===id))return;clearDraft();mode='inspect';inspection=id;view.setFocus('inspect');sync();}
+function quarantine(e){stale=true;error=message(e);clearDraft();inspection=null;mode='browse';state=empty;view?.setFocus('overview',null,true);sync();}
+async function refresh(){
+ if(busy||closed||document.hidden)return;const ticket=++epoch;
+ try{const next=await store.getState();if(closed||busy||ticket!==epoch)return;
+  const changed=next.layout?.revision!==state.layout?.revision||next.owned.source?.sessionId!==state.owned.source?.sessionId;
+  state=next;stale=false;error='';if(changed&&draft)clearDraft();if(inspection&&!state.owned.items.some(x=>x.instanceId===inspection)){inspection=null;mode='browse';view.setFocus('overview');}
+  sync();}catch(e){if(!closed&&!busy&&ticket===epoch)quarantine(e);}
+}
+async function mutate(command){
+ if(busy||stale||!state.layout)return;const previous=state.layout;busy=true;epoch++;error='';sync();
+ try{const next=await store.commit(command,previous.revision,previous.source.sessionId);if(closed)return;state=next;clearDraft();if(command.type==='auto')view.setFocus('cabinet');}
+ catch(e){if(closed)return;error=message(e);clearDraft();try{state=await store.getState();stale=false;}catch(problem){quarantine(problem);}}
+ finally{if(!closed){busy=false;sync();}}
+}
+// Reuse the admitted B2 physical press/release pattern. A touch following
+// a canvas drag may have no compatibility click; pointerup owns activation.
+// The press's state identity prevents delayed activation after a draft/mode change.
+const presses=new WeakMap();
+const actionIdentity=()=>JSON.stringify([mode,inspection,draft,state.layout?.revision,state.owned.source?.sessionId,state.owned.source?.revision,stale,$('album-sheet').open,$('backup-sheet').open]);
+function bindAction(button,action){
+ const c={press:null,suppressPointerClick:false};presses.set(button,c);button.onclick=null;
+ const enabled=()=>!document.hidden&&!busy&&!button.disabled&&!button.hidden&&button.isConnected&&button.getClientRects().length>0;
+ c.cancel=()=>{const p=c.press;c.press=null;if(p){c.suppressPointerClick=true;if(button.hasPointerCapture(p.id))button.releasePointerCapture(p.id);}};
+ button.addEventListener('pointerdown',e=>{
+  if(e.button!==0||c.press)return;
+  c.suppressPointerClick=true;
+  if(!enabled())return;
+  if(e.pointerType==='touch'||e.pointerType==='pen')e.preventDefault();
+  c.press={id:e.pointerId,x:e.clientX,y:e.clientY,key:actionIdentity()};
+  button.setPointerCapture(e.pointerId);
+ });
+ button.addEventListener('pointerup',e=>{
+  if(c.press?.id!==e.pointerId)return;const p=c.press;c.cancel();e.preventDefault();
+  const r=button.getBoundingClientRect();
+  if(enabled()&&p.key===actionIdentity()&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<=18&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)action();
+ });
+ for(const type of ['pointercancel','lostpointercapture'])button.addEventListener(type,e=>{if(c.press?.id===e.pointerId)c.cancel();});
+ button.addEventListener('click',e=>{
+  if(!enabled())return;
+  if(c.suppressPointerClick&&(e.detail>0||['touch','pen','mouse'].includes(e.pointerType))){e.preventDefault();return;}
+  action();
+ });
+}
+function clearPresses(){for(const b of document.querySelectorAll('button'))presses.get(b)?.cancel();}
+function renderAlbum(){
+ const a=albumView(state.owned,state.layout),root=$('cards');root.replaceChildren();$('album-summary').textContent=a.unique+' из '+a.totalTypes+' видов · '+a.totalCopies+' экземпляров';
+ for(const c of a.cards){
+  const card=el('article','toy-card'+(c.discovered?'':' locked'));card.dataset.discovered=String(c.discovered);
+  if(!c.discovered){card.append(el('div','lock','✧'),el('strong',null,c.name),el('small',null,rarity[c.rarity]));}
+  else{
+   const img=el('img');img.alt=c.name;img.loading='lazy';img.src='./assets/previews/'+c.assetId+'-v'+c.assetVersion+'-r2.png';card.append(img,el('strong',null,c.name),el('small',null,rarity[c.rarity]+' · '+c.copies.length+' экз.'));
+   for(const [i,t] of c.copies.entries()){
+    const row=el('div','copy-row');row.append(el('span',null,'№'+(i+1)+' · '+(t.placed?'На полке':'В хранении')));
+    const actions=el('div','copy-actions'),place=el('button',null,t.placed?'Переместить':'Разместить'),see=el('button',null,'Осмотр');
+    place.dataset.place=t.instanceId;see.dataset.inspect=t.instanceId;bindAction(place,()=>{$('album-sheet').close();startDraft(t.instanceId);});bindAction(see,()=>{$('album-sheet').close();inspect(t.instanceId);});actions.append(place,see);row.append(actions);card.append(row);
+   }
+  }root.append(card);
+ }
+}
+function showAlbum(){if(busy||stale)return;renderAlbum();$('album-sheet').showModal();}
+function download(json,file){const blob=new Blob([json],{type:'application/json'}),url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download=file;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+function install(){
+ $('home').onclick=showBrowse;$('arrange').onclick=showArrange;$('album').onclick=$('browse-album').onclick=showAlbum;$('album-close').onclick=()=>$('album-sheet').close();$('editor-done').onclick=showBrowse;$('inspect-back').onclick=showBrowse;
+ $('focus').onclick=()=>{if(busy)return;const next=view.stats().focus==='overview'?'cabinet':'overview';view.setFocus(next);sync();};
+ $('instance').onchange=()=>{const id=$('instance').value;if(id)startDraft(id);else{clearDraft();sync();}};
+ $('support').onchange=()=>updateDraft({supportId:$('support').value},true);
+ $('pos-x').oninput=()=>updateDraft({x:Number($('pos-x').value)});$('pos-z').oninput=()=>updateDraft({z:Number($('pos-z').value)});
+ $('rotate').onclick=()=>{if(draft)updateDraft({yaw:canonicalYaw(draft.yaw+Math.PI/12)});};$('snap').onclick=()=>{snap=!snap;if(draft){const p=snap?{x:Math.round(draft.x/.05)*.05,z:Math.round(draft.z/.05)*.05}:{};updateDraft(p);}};
+ $('confirm').onclick=()=>{if(draft&&verdict()?.valid)mutate({type:'place',...draft});};$('cancel').onclick=()=>{clearDraft();sync();};$('store-toy').onclick=()=>{if(draft&&committed(draft.instanceId))mutate({type:'store',instanceId:draft.instanceId});};$('auto').onclick=()=>{if(!draft)mutate({type:'auto'});};
+ $('retry').onclick=()=>view.retry();
+ // In arrange mode, a selected draft owns the pointer before OrbitControls
+ // receives it. Project the pointer onto the exact chosen support plane.
+ function moveDraft(e){const p=view.projectSupport(e.clientX,e.clientY,draft.supportId);if(!p||![p.x,p.z].every(Number.isFinite))return;const quant=v=>snap?Math.round(v/.05)*.05:Math.round(v*1000)/1000;updateDraft({x:Math.max(-2,Math.min(2,quant(p.x))),z:Math.max(-2,Math.min(2,quant(p.z)))});}
+ canvas.addEventListener('pointerdown',e=>{
+  if(busy||stale||document.hidden||e.button!==0||$('album-sheet').open||$('backup-sheet').open)return;
+  if(mode==='arrange'&&draft){e.preventDefault();e.stopImmediatePropagation();if(drag)return;drag={id:e.pointerId,previous:{...draft}};view.lock(true);canvas.setPointerCapture(e.pointerId);moveDraft(e);return;}
+  if(!pointer)pointer={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};else pointer.moved=true;
+ },{capture:true});
+ canvas.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId&&draft){e.preventDefault();e.stopImmediatePropagation();moveDraft(e);}else if(pointer?.id===e.pointerId&&Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y)>7)pointer.moved=true;},{capture:true});
+ canvas.addEventListener('pointerup',e=>{
+  if(drag?.id===e.pointerId){e.preventDefault();e.stopImmediatePropagation();if(draft)moveDraft(e);cancelDrag();return;}
+  if(pointer?.id!==e.pointerId)return;const p=pointer;pointer=null;if(p.moved||Math.hypot(e.clientX-p.x,e.clientY-p.y)>7||busy||stale||mode==='inspect')return;
+  const id=view.pick(e.clientX,e.clientY);if(id){if(mode==='arrange')startDraft(id);else inspect(id);}else if(mode==='browse'&&view.pickCabinet(e.clientX,e.clientY)){view.setFocus('cabinet');sync();}
+ });
+ for(const type of ['pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(drag?.id===e.pointerId){const old=drag.previous;cancelDrag();if(draft)updateDraft(old);}if(pointer?.id===e.pointerId)pointer=null;});
+ document.addEventListener('contextmenu',e=>e.preventDefault());
+ const suspend=()=>{epoch++;clearPresses();if(draft){clearDraft();sync();}else cancelDrag();};
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();else refresh();});window.addEventListener('blur',suspend);window.addEventListener('focus',refresh);
+ window.addEventListener('pagehide',e=>{suspend();if(e.persisted)return;closed=true;view?.dispose();store?.close();});window.addEventListener('pageshow',e=>{if(e.persisted)refresh();});
+ $('backup').onclick=()=>{$('backup-status').textContent='';$('backup-sheet').showModal();};$('backup-close').onclick=()=>$('backup-sheet').close();
+ $('export-layout').onclick=async()=>{try{download(await store.exportLayout(),'gachabox-gallery-layout.json');$('backup-status').textContent='Расстановка экспортирована.';}catch(e){$('backup-status').textContent=message(e);}};
+ $('recover-layout').onclick=async()=>{try{const json=await store.exportRecovery();if(json===null)throw Error('NO_LAYOUT');download(json,'gachabox-gallery-recovery.json');$('backup-status').textContent='Копия сохранённой расстановки.';}catch(e){$('backup-status').textContent=message(e);}};
+ $('import-layout').onclick=()=>$('import-file').click();$('import-file').onchange=async()=>{const f=$('import-file').files?.[0];if(!f||busy)return;busy=true;epoch++;try{if(f.size>100000)throw Error('INVALID_LAYOUT_JSON');state=await store.restoreEmpty(await f.text());stale=false;error='';clearDraft();inspection=null;mode='browse';view.setFocus('overview');sync();$('backup-status').textContent='Расстановка восстановлена.';}catch(e){$('backup-status').textContent=message(e);}finally{busy=false;$('import-file').value='';sync();}};
+ for(const b of document.querySelectorAll('button')){const action=b.onclick;if(typeof action==='function')bindAction(b,()=>action.call(b));}
+}
+async function boot(){
+ try{store=await openRoomStore();view=createGalleryView(canvas,status);install();try{state=await store.getState();}catch(e){quarantine(e);}sync();document.body.dataset.ready='true';
+  // Read-only diagnostic projection: no raw hidden box state or mutation API.
+  window.galleryState=()=>({mode,busy,stale,draft:draft?{...draft}:null,verdict:verdict(),owned:structuredClone(state.owned),layout:structuredClone(state.layout),album:albumView(state.owned,state.layout),visual:view.stats(),supports:view.measureSupports()});
+  window.galleryScreenPoint=pose=>view.screenPoint(pose);
+ }catch(e){$('status').textContent='Не удалось открыть галерею';$('error').hidden=false;$('error').textContent=message(e);document.body.dataset.ready='error';}
+}
+boot();

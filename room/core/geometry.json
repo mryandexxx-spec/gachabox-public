@@ -1,0 +1,252 @@
+{
+  "schemaVersion": 1,
+  "layoutVersion": 1,
+  "style": "designer-gallery",
+  "seriesId": "forest-secrets",
+  "catalogVersion": 1,
+  "acceptedArtHead": "e3a0b608f1dc58c6d40d7073a2625a1c4af3e5fb",
+  "room": {
+    "width": 3.6,
+    "depth": 3,
+    "height": 2.7
+  },
+  "cabinet": {
+    "width": 1.6,
+    "depth": 0.64,
+    "height": 2.02,
+    "centerX": 0,
+    "centerZ": -0.95
+  },
+  "clearance": 0.02,
+  "supports": [
+    {
+      "id": "gallery-shelf-1",
+      "x": 0,
+      "y": 0.28,
+      "z": -0.95,
+      "width": 1.44,
+      "depth": 0.52,
+      "height": 0.52
+    },
+    {
+      "id": "gallery-shelf-2",
+      "x": 0,
+      "y": 0.86,
+      "z": -0.95,
+      "width": 1.44,
+      "depth": 0.52,
+      "height": 0.52
+    },
+    {
+      "id": "gallery-shelf-3",
+      "x": 0,
+      "y": 1.44,
+      "z": -0.95,
+      "width": 1.44,
+      "depth": 0.52,
+      "height": 0.52
+    }
+  ],
+  "autoAnchors": [
+    [
+      -0.48,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0.48,
+      0
+    ]
+  ],
+  "items": [
+    {
+      "catalogId": "forest-fox",
+      "assetId": "fox",
+      "assetVersion": 1,
+      "sha256": "e8372a22b2ae5dee8793ef6a4e5effa0c12f318853b2145b8597e218dedf97c1",
+      "file": "models/fox/v1.glb",
+      "sourceBounds": [
+        [
+          -0.5195104707598615,
+          0,
+          -0.43835321950434125
+        ],
+        [
+          0.8636190408210653,
+          1.72,
+          0.42000000000000004
+        ]
+      ],
+      "sourcePivot": [
+        0.17205428503060194,
+        0,
+        -0.009176609752170606
+      ],
+      "sourceHeight": 1.72,
+      "height": 0.36,
+      "halfExtentsXZ": [
+        0.4020825324363159,
+        0.24953128473963412
+      ],
+      "heightReserve": 1.00001
+    },
+    {
+      "catalogId": "forest-owl",
+      "assetId": "owl",
+      "assetVersion": 2,
+      "sha256": "60197d0da132d85fb4f45fbf327f450b63021e829aa31d112f7f19a45b3227f4",
+      "file": "models/owl/v2.glb",
+      "sourceBounds": [
+        [
+          -0.5555031805054752,
+          0,
+          -0.3623940130213229
+        ],
+        [
+          0.5555031805054752,
+          1.59,
+          0.42899766177572407
+        ]
+      ],
+      "sourcePivot": [
+        0,
+        0,
+        0.033301824377200584
+      ],
+      "sourceHeight": 1.59,
+      "height": 0.34,
+      "halfExtentsXZ": [
+        0.34938306950029885,
+        0.24887530653995188
+      ],
+      "heightReserve": 1.00001
+    },
+    {
+      "catalogId": "forest-mushroom-postman",
+      "assetId": "mushroom-postman",
+      "assetVersion": 2,
+      "sha256": "eff720257babd21977be71c8d36004bcb19372d38808151c0a4a32ecedb25707",
+      "file": "models/mushroom-postman/v2.glb",
+      "sourceBounds": [
+        [
+          -0.6117777777777778,
+          0,
+          -0.5143804696131746
+        ],
+        [
+          0.6117777777777778,
+          1.63,
+          0.4436397288724339
+        ]
+      ],
+      "sourcePivot": [
+        0,
+        0,
+        -0.03537037037037036
+      ],
+      "sourceHeight": 1.63,
+      "height": 0.35,
+      "halfExtentsXZ": [
+        0.37533379004771644,
+        0.2938812265293278
+      ],
+      "heightReserve": 1.00001
+    },
+    {
+      "catalogId": "forest-firefly",
+      "assetId": "firefly",
+      "assetVersion": 1,
+      "sha256": "5413186cfc83dcbd33c7aadb498c07322d064678e19ece54ab27bb8d9a9dabda",
+      "file": "models/firefly/v1.glb",
+      "sourceBounds": [
+        [
+          -0.6030717657406679,
+          0,
+          -0.3718019882945428
+        ],
+        [
+          0.6030717657406679,
+          1.649,
+          0.471
+        ]
+      ],
+      "sourcePivot": [
+        0,
+        0,
+        0.049599005852728584
+      ],
+      "sourceHeight": 1.649,
+      "height": 0.37,
+      "halfExtentsXZ": [
+        0.36572968813867063,
+        0.25555942034400936
+      ],
+      "heightReserve": 1.00001
+    },
+    {
+      "catalogId": "forest-acorn-turtle",
+      "assetId": "acorn-turtle",
+      "assetVersion": 2,
+      "sha256": "535076049fb7ebe02801c4b07f9a2ef67e843710f3ea94a5e72a03f1c1d603d5",
+      "file": "models/acorn-turtle/v2.glb",
+      "sourceBounds": [
+        [
+          -0.56,
+          0,
+          -0.69
+        ],
+        [
+          0.56,
+          1.655798642539257,
+          0.7649999999999999
+        ]
+      ],
+      "sourcePivot": [
+        0,
+        0,
+        0.03749999999999998
+      ],
+      "sourceHeight": 1.655798642539257,
+      "height": 0.34,
+      "halfExtentsXZ": [
+        0.3382153745020649,
+        0.4393750177683074
+      ],
+      "heightReserve": 1.00001
+    },
+    {
+      "catalogId": "forest-moon-deer",
+      "assetId": "moon-deer",
+      "assetVersion": 2,
+      "sha256": "14931c45cf56ff2f9ccd97500ba0839d358a850ef4932b4622e24b4b82f39ace",
+      "file": "models/moon-deer/v2.glb",
+      "sourceBounds": [
+        [
+          -0.5537021951902966,
+          0,
+          -0.473
+        ],
+        [
+          0.5537021951902966,
+          1.74,
+          0.45572653955421977
+        ]
+      ],
+      "sourcePivot": [
+        0,
+        0,
+        -0.008636730222890104
+      ],
+      "sourceHeight": 1.74,
+      "height": 0.42,
+      "halfExtentsXZ": [
+        0.31822965240821643,
+        0.26688544240063783
+      ],
+      "heightReserve": 1.00001
+    }
+  ]
+}
