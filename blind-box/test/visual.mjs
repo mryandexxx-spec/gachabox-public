@@ -1,8 +1,9 @@
 import {chromium,webkit} from 'playwright';
 import {createServer} from 'node:http';import {readFile,mkdir} from 'node:fs/promises';import {resolve,sep,extname} from 'node:path';import assert from 'node:assert/strict';
-const root=resolve('blind-dist');const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.glb':'model/gltf-binary','.md':'text/plain','.txt':'text/plain'};
+const forest=process.env.BOX_VARIANT==='forest',proof=forest?'forest-proof':'box-proof';
+const root=resolve(forest?'forest-dist':'blind-dist');const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.glb':'model/gltf-binary','.md':'text/plain','.txt':'text/plain'};
 const server=createServer(async(req,res)=>{try{const p=resolve(root,'.'+new URL(req.url,'http://127.0.0.1').pathname.replace(/\/$/,'/index.html'));if(!p.startsWith(root+sep))throw Error('path');const data=await readFile(p);res.writeHead(200,{'Content-Type':mime[extname(p)]||'application/octet-stream'});res.end(data);}catch{res.writeHead(404);res.end();}});
-await new Promise(r=>server.listen(0,'127.0.0.1',r));await mkdir('box-proof',{recursive:true});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));await mkdir(proof,{recursive:true});
 try{
  for(const [name,type] of [['chromium',chromium],['webkit',webkit]]){
   const browser=await type.launch(name==='chromium'?{headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}:{headless:true});
@@ -18,12 +19,13 @@ try{
      if(window.inputTrace.length>40)window.inputTrace.shift();
     },true);
    });
+   if(forest)await page.addInitScript(()=>{const original=Crypto.prototype.getRandomValues,values=[0,2000,4000,6000,8500,9500];let cursor=0;Crypto.prototype.getRandomValues=function(arr){if(arr instanceof Uint32Array&&arr.length===1&&cursor<values.length){arr[0]=values[cursor++];return arr;}return original.call(this,arr);};});
    const url='http://127.0.0.1:'+server.address().port+'/';
    const boot=async()=>{await page.goto(url);await page.waitForFunction(()=>['true','error'].includes(document.body.dataset.ready));assert.equal(await page.locator('body').getAttribute('data-ready'),'true',await page.locator('#hint').innerText());};
    const state=()=>page.evaluate(()=>window.boxLabState());
    const wait=async mode=>{
     try{await page.waitForFunction(mode=>window.boxLabState().mode===mode&&!window.boxLabState().busy,mode,{timeout:15000});}
-    catch(e){const diagnostic=await page.evaluate(()=>({mode:window.boxLabState?.().mode,busy:window.boxLabState?.().busy,visual:window.boxLabState?.().visual,button:document.querySelector('#primary')?.textContent,error:document.querySelector('#error')?.textContent,trace:window.inputTrace}));console.log('BOX_FAILURE '+JSON.stringify({name,expected:mode,diagnostic,errors,warnings}));await page.screenshot({path:'box-proof/'+name+'-failure.png'}).catch(()=>{});throw e;}
+    catch(e){const diagnostic=await page.evaluate(()=>({mode:window.boxLabState?.().mode,busy:window.boxLabState?.().busy,visual:window.boxLabState?.().visual,button:document.querySelector('#primary')?.textContent,error:document.querySelector('#error')?.textContent,trace:window.inputTrace}));console.log('BOX_FAILURE '+JSON.stringify({name,expected:mode,diagnostic,errors,warnings}));await page.screenshot({path:proof+'/'+name+'-failure.png'}).catch(()=>{});throw e;}
    };
    const fits=()=>page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1&&document.documentElement.scrollWidth<=innerWidth+1&&document.querySelector('.panel').getBoundingClientRect().bottom<=innerHeight+1);
    await boot();await wait('shelf');assert.equal(await fits(),true);
@@ -32,9 +34,9 @@ try{
    const odds=(await state()).view.odds;
    assert.equal(odds.fixture,true);assert.equal(odds.items.reduce((n,x)=>n+x.weight,0),10000);
    const shownOdds=await page.locator('#sheet-body .item-row').allTextContents();
-   assert.equal(shownOdds.length,5);for(let i=0;i<5;i++){assert.ok(shownOdds[i].includes(odds.items[i].name));assert.ok(shownOdds[i].includes(String(odds.items[i].weight/100)+'%'));}
-   assert.ok(!(await page.locator('#sheet-body').innerText()).includes('Рыжий котёнок'));await page.locator('#sheet-close').tap();
-   await page.screenshot({path:'box-proof/'+name+'-shelf.png'});
+   assert.equal(shownOdds.length,forest?6:5);for(let i=0;i<shownOdds.length;i++){assert.ok(shownOdds[i].includes(odds.items[i].name));assert.ok(shownOdds[i].includes(String(odds.items[i].weight/100)+'%'));}
+   assert.ok(!(await page.locator('#sheet-body').innerText()).includes(forest?'Лунный олень':'Рыжий котёнок'));await page.locator('#sheet-close').tap();
+   await page.screenshot({path:proof+'/'+name+'-shelf.png'});
    const point=(await state()).slots[1];assert.ok(point);await page.touchscreen.tap(point.x,point.y);await wait('inspect');
    assert.equal((await state()).selected,original[1]);await page.locator('#primary').tap();await wait('sealed');assert.equal(models.length,0);
    const box=await page.locator('#view').boundingBox();
@@ -68,12 +70,12 @@ try{
    await visibility(true);await visibility(false);await release();await page.waitForTimeout(180);
    await wait('sealed');assert.deepEqual((await state()).view,sealed);
    console.log('BOX_LIFECYCLE '+name+' PASS (simulated visibilitychange, real interrupted drag/button, no commit)');
-   await drag(0,-box.height*.27);await wait('carton-open');await page.screenshot({path:'box-proof/'+name+'-carton.png'});
+   await drag(0,-box.height*.27);await wait('carton-open');await page.screenshot({path:proof+'/'+name+'-carton.png'});
    await page.reload();await page.waitForFunction(()=>document.body.dataset.ready==='true');await wait('carton-open');assert.equal((await state()).view.active.boxId,original[1]);assert.equal(models.length,0);
-   await drag(box.width*.30,0);await wait('bag-open');assert.equal(models.length,0);await page.screenshot({path:'box-proof/'+name+'-bag.png'});
+   await drag(box.width*.30,0);await wait('bag-open');assert.equal(models.length,0);await page.screenshot({path:proof+'/'+name+'-bag.png'});
    await drag(0,-box.height*.27);await wait('revealed');await page.waitForFunction(()=>!!window.boxLabState().visual.loadedId,{timeout:20000});
    const captured=await state();assert.equal(captured.view.collection.length,1);assert.equal(captured.visual.loadedId,captured.view.active.toy.catalogId);assert.equal(models.length,1);
-   await page.waitForTimeout(700);await page.screenshot({path:'box-proof/'+name+'-toy.png'});
+   await page.waitForTimeout(700);if(forest){assert.equal(captured.visual.loadedId,'forest-owl');assert.ok(Math.abs((await state()).visual.modelHeight-1.58)<.001);assert.equal((await state()).visual.modelTriangles,14396);}await page.screenshot({path:proof+'/'+name+'-toy.png'});
    // Native two-finger gesture in Chromium. WebKit's available input API
    // has no multitouch move; its wheel handler is exercised synthetically.
    const beforeZoom=await state();
@@ -109,7 +111,20 @@ try{
    const recovered=await state();assert.equal(recovered.visual.loadedId,failed.view.active.toy.catalogId);assert.deepEqual(recovered.view,failed.view);
    assert.equal(await page.locator('#retry').isVisible(),false);
    console.log('BOX_MODEL_RETRY '+name+' PASS (actual blocked GLB request, ownership retained, same asset retry)');
-   await page.setViewportSize({width:320,height:568});assert.equal(await fits(),true);await page.locator('#primary').tap();await wait('shelf');assert.equal(await fits(),true);assert.deepEqual(errors,[]);assert.deepEqual(warnings,[]);await session?.detach();
+   await page.setViewportSize({width:320,height:568});assert.equal(await fits(),true);await page.locator('#primary').tap();await wait('shelf');assert.equal(await fits(),true);
+   if(forest){
+    const expected=[['forest-mushroom-postman','mushroom-postman/v2.glb',19868],['forest-firefly','firefly/v1.glb',20076],['forest-acorn-turtle','acorn-turtle/v2.glb',24012],['forest-moon-deer','moon-deer/v2.glb',23688]];
+    assert.equal(recovered.visual.loadedId,'forest-fox');assert.equal(recovered.visual.modelTriangles,22336);assert.ok(Math.abs(recovered.visual.modelHeight-1.58)<.001);
+    for(let i=0;i<expected.length;i++){const [id,file,triangles]=expected[i];const before=models.length;
+     await page.locator('[data-slot="'+(i+2)+'"]').tap();await wait('inspect');await page.locator('#primary').tap();await wait('sealed');assert.equal(models.length,before);
+     if(i===3){assert.ok(!(await state()).view.odds.items.some(r=>r.id===id));assert.ok(!models.some(u=>u.includes('moon-deer')));}
+     await page.locator('#skip').tap();await wait('revealed');await page.waitForFunction(id=>window.boxLabState().visual.loadedId===id,id,{timeout:20000});await page.waitForFunction(()=>Math.abs(window.boxLabState().visual.modelHeight-1.58)<.001,null,{timeout:5000});
+     const v=await state();assert.equal(v.view.active.toy.catalogId,id);assert.equal(v.visual.modelTriangles,triangles);assert.equal(models.length,before+1);assert.ok(models.at(-1).endsWith('/models/'+file));
+     await page.screenshot({path:proof+'/'+name+'-'+id+'.png'});await page.locator('#primary').tap();await wait('shelf');
+    }
+    const final=await state();assert.equal(final.view.collection.length,6);assert.equal(new Set(final.view.collection.map(x=>x.instanceId)).size,6);assert.equal(new Set(final.view.collection.map(x=>x.catalogId)).size,6);assert.ok(final.view.odds.items.some(x=>x.id==='forest-moon-deer'));console.log('FOREST_ALL_MODELS '+name+' PASS (six distinct committed GLBs, normalized extraction, secret before/after)');
+   }
+   assert.deepEqual(errors,[]);assert.deepEqual(warnings,[]);await session?.detach();
    console.log('BOX_RITUAL '+name+' PASS (3D pick, drag, cancel where supported, reload, secret fetch boundary, full/fast reveal, resume, restock, compact layout)');await page.close();
   }finally{await browser.close();}
  }

@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f7eee3"><title>GachaBox · Лесные секреты</title><link rel="stylesheet" href="./style.css"></head>
+<body><main id="lab">
+<header><div class="brand"><div><div class="eyebrow">GACHA<span>BOX</span> <small>• FOREST LAB</small></div><h1>Лесные секреты</h1></div><button id="sound" class="sound" aria-label="Звук" aria-pressed="true">♪</button></div>
+<nav><a href="../boxes/">Старая серия</a><button id="odds">Шансы</button><button id="owned">Мои игрушки <b id="count">0</b></button><span id="build">T3</span></nav></header>
+<section class="stage" aria-label="Трёхмерная витрина"><canvas id="view" aria-label="Выбери коробочку или взаимодействуй с упаковкой"></canvas><div class="scene-head"><span id="phase" role="status">Загрузка…</span><span id="fps"></span></div><div class="scene-footer"><span id="scene-label">ЛЕСНЫЕ СЕКРЕТЫ</span><span>✦</span></div></section>
+<section class="panel"><div class="panel-top"><div><div class="eyebrow tiny" id="step">ВИТРИНА</div><h2 id="title">Выбери свою коробочку</h2></div><button id="back" class="quiet" hidden>Назад</button></div><p id="hint">Коснись коробочки на полке.</p>
+<div id="slots" class="slots" aria-label="Коробочки на полке"></div>
+<div class="meter" id="meter" hidden><div id="fill"></div></div>
+<div class="actions"><button id="primary" class="primary" hidden></button><button id="skip" hidden>Быстро</button><button id="retry" hidden>Повторить загрузку</button></div>
+<div id="error" role="alert" hidden></div></section>
+</main><dialog id="sheet"><div class="sheet-header"><h2 id="sheet-title"></h2><button id="sheet-close">Закрыть</button></div><div id="sheet-body"></div><footer>Пробные шансы · не релизный баланс. Без настоящих покупок.<br><a href="assets/toys/NOTICE.txt" target="_blank" rel="noopener">Авторы и лицензия моделей</a></footer></dialog><script type="module" src="./app.js"></script></body></html>
