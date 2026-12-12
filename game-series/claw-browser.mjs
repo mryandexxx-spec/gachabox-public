@@ -24,7 +24,7 @@ try{for(const [name,type] of [['chromium',chromium],['webkit',webkit]]){
    const p=await ctx.newPage(),errors=[],requests=[];p.on('pageerror',e=>errors.push(String(e)));p.on('request',req=>requests.push(req.url()));
    // Deterministic field shuffle only in test context, no production debug grant path.
    await ctx.addInitScript(seed=>{const original=crypto.getRandomValues.bind(crypto);crypto.getRandomValues=a=>{if(a instanceof Uint32Array&&a.length===1){a[0]=seed;return a}return original(a)}},proof.seed);
-   const wait=(fn,arg,timeout=60000)=>p.waitForFunction(fn,arg,{timeout});const ready=async()=>{await wait(()=>['true','error'].includes(document.body.dataset.ready),null,120000);assert.equal(await p.locator('body').getAttribute('data-ready'),'true',await p.locator('#note').textContent())};
+   const wait=(fn,arg,timeout=60000)=>p.waitForFunction(fn,arg,{timeout});const ready=async()=>{await wait(()=>['true','error'].includes(document.body.dataset.ready),null,120000);assert.equal(await p.locator('body').getAttribute('data-ready'),'true',await p.locator('body').innerText())};
    const fit=()=>p.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1&&document.documentElement.scrollWidth<=innerWidth+1&&document.getElementById('game-nav').getBoundingClientRect().bottom<=innerHeight+1);
    await p.goto(origin+'/');await ready();p.once('dialog',d=>d.accept());await p.locator('#save-file').setInputFiles({name:'save.json',mimeType:'application/json',buffer:Buffer.from(save)});await wait(count=>Number(document.getElementById('game-count').textContent)===count,level===1?0:4);
    await Promise.all([p.waitForURL('**/claw.html'),p.locator('[data-game-route="claw.html"]').tap()]);await ready();assert.ok(await fit());
