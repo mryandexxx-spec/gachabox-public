@@ -1,0 +1,27 @@
+name: GACHA-06 C6A series core
+on:
+  pull_request:
+    paths:
+      - 'game-series/**'
+      - '.github/workflows/game-series.yml'
+      - 'blind-box/core/catalog.mjs'
+      - 'blind-box/core/session.mjs'
+      - 'game-core/forest-b.mjs'
+      - 'game-core/economy.mjs'
+      - 'toy-series/catalog.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: game-series-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Versioned catalog and independent series session invariants
+        run: node --test game-series/registry.test.mjs
