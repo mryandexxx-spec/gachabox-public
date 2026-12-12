@@ -1,4 +1,4 @@
-import {newSession,validateSession,transition,publicView,encodeSession,decodeSession} from './session.mjs';
+import * as legacyCore from './session.mjs';
 export const DB_NAME='gachabox-blind-box-lab-v1';
 const STORE='sessions', KEY='lab';
 function openDatabase(name){
@@ -13,7 +13,7 @@ function openDatabase(name){
 }
 // Read + mutation + write share one serialized IndexedDB readwrite transaction.
 // Resolve only on transaction completion, never on request success.
-function atomic(db,operation){
+function atomic(db,operation,validateSession){
  return new Promise((resolve,reject)=>{
   let tx,output,problem;
   try{tx=db.transaction(STORE,'readwrite');}catch(e){reject(e);return;}
@@ -32,10 +32,12 @@ function atomic(db,operation){
   };
  });
 }
-export async function openBlindBoxStore({databaseName=DB_NAME}={}){
+export function createBlindBoxStore(core,defaultName){
+ const {newSession,validateSession,transition,publicView,encodeSession,decodeSession}=core;
+ return async function openSeriesStore({databaseName=defaultName}={}){
  const db=await openDatabase(databaseName);
  let closed=false;
- const run=fn=>closed?Promise.reject(Error('DB_CLOSED')):atomic(db,fn);
+ const run=fn=>closed?Promise.reject(Error('DB_CLOSED')):atomic(db,fn,validateSession);
  const ensure=existing=>existing===undefined?newSession():existing;
  function command(type,boxId){return run(existing=>{
   const s=ensure(existing),next=transition(s,{type,boxId});return {state:next,value:publicView(next)};
@@ -63,3 +65,6 @@ export async function openBlindBoxStore({databaseName=DB_NAME}={}){
   close:()=>{if(!closed){closed=true;db.close();}}
  });
 }
+
+}
+export const openBlindBoxStore=createBlindBoxStore(legacyCore,DB_NAME);

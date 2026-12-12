@@ -1,0 +1,85 @@
+name: Forest box integration
+on:
+  pull_request:
+    paths:
+      - 'forest-box/**'
+      - 'blind-box/core/**'
+      - 'blind-box/visual/**'
+      - 'blind-box/test/browser.mjs'
+      - 'blind-box/test/visual.mjs'
+      - 'toy-series/catalog.mjs'
+      - 'toy-series/generate.mjs'
+      - 'toy-series/recipes-v*.mjs'
+      - 'toy-series/packaging-v2.mjs'
+      - 'toy-factory/factory.mjs'
+      - '.github/workflows/forest-box.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: forest-box-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      FOREST_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      BOX_VARIANT: forest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node --test forest-box/core.test.mjs
+      - run: npm ci --no-audit --no-fund
+      - run: node forest-box/build.mjs
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Shared storage regression and actual old/new database isolation
+        run: node blind-box/test/browser.mjs
+      - name: Real opening flow and all six exact committed forest toys
+        run: node blind-box/test/visual.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: forest-box-proof
+          path: forest-proof/
+          retention-days: 3
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forest-box-preview
+          path: forest-dist/
+          retention-days: 3
+  publish:
+    needs: qualify
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/gacha-04-t3-forest-box'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: forest-box-preview
+          path: ${{ runner.temp }}/forest-box-preview
+      - name: Publish only forest-boxes preview
+        env:
+          FOREST_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test -f .gachabox-preview
+          test -f "$RUNNER_TEMP/forest-box-preview/index.html"
+          test -f "$RUNNER_TEMP/forest-box-preview/assets/toys/NOTICE.txt"
+          node -e 'const fs=require("fs"),crypto=require("crypto"),d=process.env.RUNNER_TEMP+"/forest-box-preview",m=require(d+"/build-meta.json");if(m.head!==process.env.FOREST_HEAD||m.acceptedArtHead!=="e3a0b608f1dc58c6d40d7073a2625a1c4af3e5fb"||crypto.createHash("sha256").update(fs.readFileSync(d+"/assets/toys/manifest.json")).digest("hex")!==m.manifestSha256)process.exit(1)'
+          git rm -rf --ignore-unmatch forest-boxes
+          mkdir -p forest-boxes
+          cp -a "$RUNNER_TEMP/forest-box-preview/." forest-boxes/
+          git add -A -- forest-boxes
+          if git diff --cached --name-only | grep -v '^forest-boxes/'; then exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --cached --quiet; then git commit -m "forest boxes preview: $FOREST_HEAD"; git push origin HEAD:gh-pages; fi

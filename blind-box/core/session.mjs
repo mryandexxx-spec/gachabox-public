@@ -1,13 +1,15 @@
-import {SERIES_ID,CATALOG_VERSION,itemById,selectTicket,randomTicket,publicOdds} from './catalog.mjs';
+import * as legacyCatalog from './catalog.mjs';
 export const SLOT_COUNT=6, SCHEMA_VERSION=1;
+// One state machine, isolated series identity and immutable catalog supplied by the caller.
+export function createSessionCore({SERIES_ID,CATALOG_VERSION,itemById,selectTicket,randomTicket,publicOdds,sessionPrefix=''}){
 const phases=['shelf','sealed','carton-open','bag-open','revealed'];
 const fail=code=>{throw Error(code);};
 const ownKeys=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&
  Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
-const sessionIdOk=s=>typeof s==='string'&&/^[a-zA-Z0-9-]{8,80}$/.test(s);
+const sessionIdOk=s=>typeof s==='string'&&/^[a-zA-Z0-9-]{8,80}$/.test(s)&&s.startsWith(sessionPrefix);
 const int=(v,lo,hi)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi;
 const copy=s=>structuredClone(s);
-export const boxId=(s,n)=>'box:'+s.sessionId+':'+n;
+const boxId=(s,n)=>'box:'+s.sessionId+':'+n;
 const toyId=(s,n)=>'toy:'+s.sessionId+':'+n;
 function generate(s,slot,draw){
  const serial=s.boxes.length+1;
@@ -16,14 +18,14 @@ function generate(s,slot,draw){
  s.boxes.push({serial,slot,itemId,stage:'shelf'});
  s.slots[slot]=serial;
 }
-export function newSession(draw=randomTicket,id=()=>globalThis.crypto.randomUUID()){
+function newSession(draw=randomTicket,id=()=>sessionPrefix+globalThis.crypto.randomUUID()){
  const s={schema:SCHEMA_VERSION,seriesId:SERIES_ID,catalogVersion:CATALOG_VERSION,
   sessionId:id(),revision:0,slots:Array(SLOT_COUNT).fill(null),boxes:[],active:null};
  if(!sessionIdOk(s.sessionId))fail('INVALID_SESSION_ID');
  for(let i=0;i<SLOT_COUNT;i++)generate(s,i,draw);
  return validateSession(s);
 }
-export function validateSession(s){
+function validateSession(s){
  if(!ownKeys(s,['schema','seriesId','catalogVersion','sessionId','revision','slots','boxes','active'])||
     s.schema!==SCHEMA_VERSION||s.seriesId!==SERIES_ID||s.catalogVersion!==CATALOG_VERSION||
     !sessionIdOk(s.sessionId)||!int(s.revision,0,Number.MAX_SAFE_INTEGER)||
@@ -57,7 +59,7 @@ function serialFor(s,id){
 }
 // All transitions return a new validated state, or the exact old state for an idempotent retry.
 // Only initial stock and vacant-slot restock call draw().
-export function transition(s,command,draw=randomTicket){
+function transition(s,command,draw=randomTicket){
  validateSession(s);
  if(!command||typeof command.type!=='string')fail('INVALID_COMMAND');
  const n=serialFor(s,command.boxId),b=s.boxes[n-1],stage=phases.indexOf(b.stage);
@@ -110,7 +112,7 @@ function visibleBox(s,b){
  return v;
 }
 // Deliberate UI projection: no unrevealed outcome, asset name, rarity or secret id.
-export function publicView(s){
+function publicView(s){
  validateSession(s);
  const collection=s.boxes.filter(b=>b.stage==='revealed').map(b=>owned(s,b));
  return {schema:s.schema,sessionId:s.sessionId,revision:s.revision,
@@ -119,9 +121,13 @@ export function publicView(s){
   active:s.active===null?null:visibleBox(s,s.boxes[s.active-1]),
   collection,odds:publicOdds(new Set(collection.map(t=>t.catalogId)))};
 }
-export function encodeSession(s){return JSON.stringify(validateSession(s));}
-export function decodeSession(json){
+function encodeSession(s){return JSON.stringify(validateSession(s));}
+function decodeSession(json){
  if(typeof json!=='string')fail('INVALID_SAVE');
  let s;try{s=JSON.parse(json);}catch{fail('INVALID_SAVE_JSON');}
  return validateSession(s);
 }
+
+ return Object.freeze({boxId,newSession,validateSession,transition,publicView,encodeSession,decodeSession});
+}
+export const {boxId,newSession,validateSession,transition,publicView,encodeSession,decodeSession}=createSessionCore(legacyCatalog);
