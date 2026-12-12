@@ -1,0 +1,26 @@
+name: GACHA-06 I1 state qualification
+on:
+  pull_request:
+    paths:
+      - 'game-core/**'
+      - '.github/workflows/game-i1.yml'
+permissions:
+  contents: read
+concurrency:
+  group: game-i1-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: State invariants
+        run: node --test game-core/state.test.mjs
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Actual IndexedDB transaction and recovery
+        run: node game-core/browser.mjs
