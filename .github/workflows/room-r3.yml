@@ -10,15 +10,68 @@ concurrency:
   group: room-r3-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
-  core:
+  qualify:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 8
+    env:
+      ROOM_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
       - name: Composition conservation and placement tests
         run: node --test room-r3/test/placement.test.mjs
-      - name: Store syntax
-        run: node --check room-r3/core/store.mjs
+      - run: npm ci --no-audit --no-fund
+      - name: Build exact BLUE room and admitted assets
+        run: node room-r3/build.mjs
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Actual transfer, storage, glade geometry, touch and photo
+        run: node room-r3/test/browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: room-r3-proof
+          path: room-r3-proof/
+          retention-days: 3
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: room-r3-preview
+          path: room-r3-dist/
+          retention-days: 3
+  publish:
+    needs: qualify
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/gacha-05-r3-diorama'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: room-r3-preview
+          path: ${{ runner.temp }}/room-r3-preview
+      - name: Publish only room-r3 subtree
+        env:
+          ROOM_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test -f .gachabox-preview
+          test -f "$RUNNER_TEMP/room-r3-preview/index.html"
+          test -f "$RUNNER_TEMP/room-r3-preview/licenses/ORIGINAL-ASSETS.txt"
+          test ! -e "$RUNNER_TEMP/room-r3-preview/harness.js"
+          node -e 'const fs=require("fs"),crypto=require("crypto"),d=process.env.RUNNER_TEMP+"/room-r3-preview",m=require(d+"/build-meta.json");if(m.head!==process.env.ROOM_HEAD||m.stage!=="GACHA-05-R3"||m.geometryVersion!==3||m.acceptedArtHead!=="e3a0b608f1dc58c6d40d7073a2625a1c4af3e5fb"||m.assetBindings.length!==12)process.exit(1);for(const a of m.assetBindings)if(crypto.createHash("sha256").update(fs.readFileSync(d+"/"+a.file)).digest("hex")!==a.sha256)process.exit(1)'
+          git rm -rf --ignore-unmatch room-r3
+          mkdir -p room-r3
+          cp -a "$RUNNER_TEMP/room-r3-preview/." room-r3/
+          git add -A -- room-r3
+          if git diff --cached --name-only | grep -v '^room-r3/'; then exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --cached --quiet; then git commit -m "gallery R3 preview: $ROOM_HEAD"; git push origin HEAD:gh-pages; fi
