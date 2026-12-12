@@ -1,0 +1,26 @@
+name: GACHA-06 I2A physical transaction qualification
+on:
+  pull_request:
+    paths:
+      - 'game-runtime/**'
+      - '.github/workflows/game-i2a.yml'
+permissions:
+  contents: read
+concurrency:
+  group: game-i2a-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci --no-audit --no-fund
+      - name: Real Rapier attempt and durable receipt contract
+        run: node --test game-runtime/claw.test.mjs
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Real browser physics, exclusive session and interrupted recovery
+        run: node game-runtime/browser.mjs
