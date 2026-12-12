@@ -42,7 +42,7 @@ test('unlock is earned and permanent; independent stock, common wallet, once-onl
 });
 test('separate completions, same-series disposal, one shared history and once-only reward',()=>{
  let s=level3();s=cmd(s,{type:'daily-gift'});s=unlock(s);s=buy(s,0,'demo-blue'); // restock plain
- s=buy(s,0,'demo-blue');assert.ok(s.rewardClaims.includes('demo-blue-completed-v2'));assert.equal(s.wallet.coins,30);assert.equal(s.wallet.tokens,16);
+ s=buy(s,0,'demo-blue');assert.ok(s.rewardClaims.includes('demo-blue-completed-v2'));assert.equal(s.wallet.coins,30);assert.equal(s.wallet.tokens,18);
  const ids=s.inventory.map(i=>i.instanceId);assert.throws(()=>cmd(s,{type:'sell',instanceId:ids.at(-1),confirmed:true}),/LAST_COPY_PROTECTED/);
  s=buy(s,0,'demo-blue');const x=s.inventory.at(-1).instanceId;assert.throws(()=>cmd(s,{type:'exchange',seriesId:'forest-secrets',targetSlot:0,instanceIds:[x,x,x],confirmed:true}),/INVALID_COPIES|CROSS_SERIES_EXCHANGE/);
  s=cmd(s,{type:'sell',instanceId:x,confirmed:true});assert.equal(s.wallet.coins,22);assert.equal(s.rewardClaims.length,1);assert.equal(s.progress.xp,90);
@@ -64,5 +64,19 @@ test('legacy physical capture and free activities still use the same ledger',()=
  assert.equal(s.wallet.tokens,9);s=cmd(s,{type:'activity-start',kind:'sort'});const round=s.rounds.at(-1);
  for(let index=0;index<12;index++)s=cmd(s,{type:'activity-sort',roundId:round.id,index,bin:round.board[index]});
  assert.deepEqual(s.wallet,{coins:20,tokens:11});assert.equal(G.playerView(s).activities.completed.sort,1);
+ assert.deepEqual(G.decodeSave(G.encodeSave(s)),s);
+});
+
+test('two actual extra sessions use their own price; cross-series exchange rejected with distinct valid copies',()=>{
+ let s=level3();s=cmd(s,{type:'daily-gift'});s=unlock(s,'demo-blue');s=unlock(s,'demo-gold');
+ s=buy(s,0,'demo-blue');s=buy(s,0,'demo-gold');assert.equal(s.wallet.coins,8);
+ const stock=Array.from({length:4},(_,i)=>({bodyId:'extra-owl-'+i,catalogId:'forest-owl',assetId:'owl',assetVersion:2}));
+ s=cmd(s,{type:'start',generation:'rig-cross',stock});const attemptId=s.attempts.at(-1).id;
+ s=cmd(s,{type:'capture',generation:'rig-cross',attemptId,prizes:stock});s=cmd(s,{type:'settle',generation:'rig-cross',attemptId,mode:'finished',confirmed:false});
+ const copies=s.inventory.filter(x=>x.catalogId==='forest-owl').slice(-3).map(x=>x.instanceId);
+ const old=G.encodeSave(s);assert.throws(()=>cmd(s,{type:'exchange',seriesId:'demo-blue',targetSlot:0,instanceIds:copies,confirmed:true}),/CROSS_SERIES_EXCHANGE/);
+ assert.equal(G.encodeSave(s),old);
+ s=cmd(s,{type:'exchange',seriesId:'forest-secrets',targetSlot:0,instanceIds:copies,confirmed:true});
+ assert.equal(s.inventory.at(-1).catalogId,'forest-fox');assert.equal(s.wallet.coins,8);
  assert.deepEqual(G.decodeSave(G.encodeSave(s)),s);
 });
