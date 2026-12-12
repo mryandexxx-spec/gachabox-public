@@ -1,0 +1,50 @@
+name: GACHA-06 C6D exact preview delivery
+on:
+  push:
+    branches:
+      - delivery/gacha-c6d-pages
+permissions:
+  contents: read
+concurrency:
+  group: gachabox-c6d-preview-delivery
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'mryandexxx-spec/gachabox-public' && github.ref == 'refs/heads/delivery/gacha-c6d-pages'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: delivery
+      - name: Fetch owner-shared exact public preview and verify all files
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 150 --max-filesize 65000000 'https://drive.usercontent.google.com/download?id=1mxOJgWv62bvk5xHBstyBPaof0iojxPiB&export=download&confirm=t' -o "$RUNNER_TEMP/c6d-preview.zip"
+          python delivery/game-series/deliver-c6d-preview.py "$RUNNER_TEMP/c6d-preview.zip" "$RUNNER_TEMP/c6d-preview"
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          fetch-depth: 1
+          path: pages
+      - name: Publish new game-c6 path only
+        shell: bash
+        working-directory: pages
+        run: |
+          set -euo pipefail
+          test -f .gachabox-preview
+          test "$(git rev-parse HEAD)" = "2fabdda428fdc3ef37bd222c1d73ef5f7016bcd8"
+          test ! -e game-c6
+          mkdir game-c6
+          cp -a "$RUNNER_TEMP/c6d-preview/." game-c6/
+          git add -A -- game-c6
+          test "$(git diff --cached --name-only | wc -l)" -eq 137
+          if git diff --cached --name-only | grep -v '^game-c6/'; then exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "C6D exact noncommercial preview: 40bc09b746becb7fbc0ed9b6a5dc018d67938176"
+          git push origin HEAD:gh-pages
+          echo "C6D_PAGES_COMMIT $(git rev-parse HEAD)"
