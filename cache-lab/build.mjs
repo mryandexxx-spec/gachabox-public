@@ -14,5 +14,5 @@ await build({entryPoints:['cache-lab/app.mjs'],bundle:true,format:'esm',target:'
 await cp('node_modules/three/LICENSE',dir+'/licenses/three-LICENSE.txt');
 const bytes=records.reduce((n,x)=>n+x.bytes,0)+(await stat(dir+'/app.js')).size;
 if(bytes>16*1024*1024)throw Error('Diagnostic budget');
-await writeFile(dir+'/build-meta.json',JSON.stringify({head:process.env.CACHE_HEAD||'local',stage:'F5.4-R1',source:'original GachaBox T1 fox only',sourcePages:'499dd2a45762332c63075ab430865ac690576f7f',bytes,records}));
+await writeFile(dir+'/build-meta.json',JSON.stringify({head:process.env.CACHE_HEAD||'local',stage:'F5.4-R2',source:'original GachaBox T1 fox only',sourcePages:'499dd2a45762332c63075ab430865ac690576f7f',bytes,records}));
 console.log('CACHE_BUILD',bytes);

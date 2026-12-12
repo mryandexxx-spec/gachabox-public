@@ -1,5 +1,5 @@
 // Content-addressed raw GLB cache. Returned ArrayBuffers are read-only by contract.
-export const CACHE_NAME='gachabox-f54-assets-v1';
+import {createIndexedAssetStore} from './indexed-store.mjs';
 const abortError=()=>new DOMException('Asset request cancelled','AbortError');
 function check(signal){if(signal.aborted)throw abortError()}
 async function valid(record,bytes,subtle){
@@ -15,8 +15,8 @@ function raceAbort(p,signal){
   p.then(v=>{signal.removeEventListener('abort',abort);resolve(v)},e=>{signal.removeEventListener('abort',abort);reject(e)});
  });
 }
-export function createAssetCache({assetBase,storage=globalThis.caches,fetcher=globalThis.fetch.bind(globalThis),subtle=globalThis.crypto.subtle,memoryLimit=12*1024*1024,diskLimit=24*1024*1024,timeoutMs=20000}={}){
- const ram=new Map(),pending=new Map();let ramBytes=0,queuedBytes=0,queue=Promise.resolve(),diskState='unknown';
+export function createAssetCache({assetBase,storage=createIndexedAssetStore(),fetcher=globalThis.fetch.bind(globalThis),subtle=globalThis.crypto.subtle,memoryLimit=12*1024*1024,diskLimit=24*1024*1024,timeoutMs=20000}={}){
+ const ram=new Map(),pending=new Map();let ramBytes=0,queuedBytes=0,queue=Promise.resolve(),diskState='unknown',lastStorageError=null;
  const base=new URL(assetBase);
  function key(record){
   if(!/^[a-zA-Z0-9._-]+\.glb$/.test(record.file)||!/^[a-f0-9]{64}$/.test(record.sha256)||!Number.isSafeInteger(record.bytes)||record.bytes<1||record.bytes>memoryLimit)throw Error('ASSET_MANIFEST');
@@ -27,39 +27,30 @@ export function createAssetCache({assetBase,storage=globalThis.caches,fetcher=gl
   while(ramBytes+b.byteLength>memoryLimit&&ram.size){const first=ram.keys().next().value;ramBytes-=ram.get(first).byteLength;ram.delete(first)}
   ram.set(k,b);ramBytes+=b.byteLength;
  }
- async function disk(){
-  try{if(!storage){diskState='unavailable';return null}const c=await storage.open(CACHE_NAME);diskState='available';return c}catch{diskState='unavailable';return null}
- }
+ function diskProblem(state,e){diskState=state;lastStorageError=String(e?.message||e)}
  async function read(record,k,signal){
-  const c=await disk();check(signal);
-  if(c){try{
-    const hit=await c.match(k);check(signal);
-    if(hit){const b=await hit.arrayBuffer();await valid(record,b,subtle);check(signal);return {bytes:b,source:'persistent'}}
-   }catch(e){check(signal);try{await c.delete(k)}catch{}}
-  }
+  check(signal);
+  if(storage){
+   let hit=null;
+   try{hit=await storage.get(k);diskState='available';check(signal)}
+   catch(e){check(signal);diskProblem('read-failed',e)}
+   if(hit!==null){
+    try{if(!(hit instanceof ArrayBuffer))throw Error('ASSET_TYPE');await valid(record,hit,subtle);check(signal);return {bytes:hit,source:'persistent'}}
+    catch(e){check(signal);diskProblem('corrupt',e);try{await storage.remove(k)}catch{}}
+   }
+  }else diskState='unavailable';
   check(signal);
   const response=await fetcher(k,{cache:'no-store',signal});if(!response.ok)throw Error('ASSET_HTTP_'+response.status);
   const bytes=await response.arrayBuffer();await valid(record,bytes,subtle);check(signal);return {bytes,source:'network'};
  }
- // Serialized, bounded FIFO disk writes; only this dedicated cache is touched.
+ // Bounded serialized write backlog; the store atomically evicts and inserts.
  function persist(k,bytes){
-  if(bytes.byteLength>diskLimit||queuedBytes+bytes.byteLength>memoryLimit)return;
+  if(!storage||bytes.byteLength>diskLimit||queuedBytes+bytes.byteLength>memoryLimit)return;
   queuedBytes+=bytes.byteLength;
   queue=queue.then(async()=>{
-   const c=await disk();if(!c)return;
-   try{
-    await c.delete(k);
-    let total=0;const entries=[];
-    for(const req of await c.keys()){
-     const res=await c.match(req),size=Number(res?.headers.get('x-gacha-bytes'));
-     if(!res||!Number.isSafeInteger(size)||size<=0||size>diskLimit){await c.delete(req);continue}
-     total+=size;entries.push([req,size]);
-    }
-    for(const [req,size] of entries){if(total+bytes.byteLength<=diskLimit)break;if(await c.delete(req))total-=size}
-    if(total+bytes.byteLength>diskLimit)return;
-    await c.put(k,new Response(bytes,{headers:{'content-type':'model/gltf-binary','x-gacha-bytes':String(bytes.byteLength)}}));
-   }catch{diskState='write-failed'}
-  }).catch(()=>{diskState='write-failed'}).finally(()=>{queuedBytes-=bytes.byteLength});
+   try{await storage.put(k,bytes,diskLimit);diskState='available'}
+   catch(e){diskProblem('write-failed',e)}
+  }).catch(e=>diskProblem('write-failed',e)).finally(()=>{queuedBytes-=bytes.byteLength});
  }
  function get(record,{signal}={}){
   const started=performance.now(),k=key(record);
@@ -82,5 +73,5 @@ export function createAssetCache({assetBase,storage=globalThis.caches,fetcher=gl
    job.promise.then(got=>{if(finish())resolve({...got,elapsedMs:Math.round(performance.now()-started)})},e=>{if(finish())reject(e)});
   });
  }
- return {get,clearMemory(){ram.clear();ramBytes=0},flush(){return queue},stats(){return {ramBytes,ramEntries:ram.size,queuedBytes,pending:pending.size,diskState,memoryLimit,diskLimit}}};
+ return {get,clearMemory(){ram.clear();ramBytes=0},flush(){return queue},stats(){return {ramBytes,ramEntries:ram.size,queuedBytes,pending:pending.size,diskState,lastStorageError,memoryLimit,diskLimit}}};
 }
