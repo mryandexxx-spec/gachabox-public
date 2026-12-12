@@ -1,16 +1,17 @@
 import * as ForestFixture from '../forest-box/core.mjs';
 import * as ForestB from './forest-b.mjs';
-import {FIXTURE_RULESET,ECONOMY_RULESET,COLLECTION_RULESET,INCOME_RULESET,FIXTURE,rulesFor} from './economy.mjs';
+import {FIXTURE_RULESET,ECONOMY_RULESET,COLLECTION_RULESET,INCOME_RULESET,ACTIVITIES_RULESET,FIXTURE,rulesFor} from './economy.mjs';
 import {collectorFacts,updateCollector,disposeCopies,replayCollection,collectionPlayerView} from './collection.mjs';
 export {FIXTURE};
 import {initialRoom,validateRoom,roomTransition,roomView} from './room.mjs';
 import {claimGift,incomeCredits,incomeView,localDate} from './income.mjs';
+import {activityCommand,activityCredits,activityView} from './activities.mjs';
 export const SCHEMA=1, RULESET=FIXTURE_RULESET, MAX_SAVE_BYTES=4*1024*1024, MAX_RECORDS=5000;
 // One implementation, two immutable versioned rulesets; default exports
 // deliberately keep the admitted fixture API and its exact save contract.
 function createCore(RULESET){
- const rules=rulesFor(RULESET),earning=RULESET===INCOME_RULESET,collecting=RULESET===COLLECTION_RULESET||earning,economic=RULESET===ECONOMY_RULESET||collecting,F=economic?ForestB:ForestFixture;
- const SCHEMA=earning?3:collecting?2:1,saveVersion=SCHEMA;
+ const rules=rulesFor(RULESET),playing=RULESET===ACTIVITIES_RULESET,earning=RULESET===INCOME_RULESET||playing,collecting=RULESET===COLLECTION_RULESET||earning,economic=RULESET===ECONOMY_RULESET||collecting,F=economic?ForestB:ForestFixture;
+ const SCHEMA=playing?4:earning?3:collecting?2:1,saveVersion=SCHEMA;
 const fail=code=>{throw Error(code)},ok=(v,c)=>{if(!v)fail(c)};
 const keys=(o,k)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===k.length&&k.every(x=>Object.hasOwn(o,x));
 const int=v=>Number.isSafeInteger(v)&&v>=0;
@@ -47,7 +48,7 @@ function expectedSources(s){
  return map;
 }
 function validateState(s){
- ok(keys(s,['schema','ruleset','profileId','revision','wallet','box','inventory','layout','attempts','rewardClaims','unlocks','progress','discovered','receipts',...(economic?['oddsVersion']:[]),...(collecting?['history','disposals']:[]),...(earning?['incomeEvents']:[])])&&s.schema===SCHEMA&&s.ruleset===RULESET&&profile(s.profileId)&&int(s.revision),'INVALID_STATE');
+ ok(keys(s,['schema','ruleset','profileId','revision','wallet','box','inventory','layout','attempts','rewardClaims','unlocks','progress','discovered','receipts',...(economic?['oddsVersion']:[]),...(collecting?['history','disposals']:[]),...(earning?['incomeEvents']:[]),...(playing?['rounds']:[])])&&s.schema===SCHEMA&&s.ruleset===RULESET&&profile(s.profileId)&&int(s.revision),'INVALID_STATE');
  if(economic)ok(s.oddsVersion===rules.oddsVersion,'ODDS_VERSION');
  ok(keys(s.wallet,['coins','tokens'])&&int(s.wallet.coins)&&int(s.wallet.tokens),'INVALID_WALLET');
  ok(arr(s.inventory)&&arr(s.attempts)&&arr(s.receipts)&&arr(s.discovered)&&arr(s.rewardClaims),'STATE_LIMIT');
@@ -55,6 +56,7 @@ function validateState(s){
  F.validateSession(s.box);ok(s.box.sessionId==='forest-'+s.profileId&&s.box.boxes.length<=MAX_RECORDS,'BOX_PROFILE');
  ok(eq(s.unlocks,[F.SERIES_ID]),'INVALID_UNLOCKS');
  if(earning)ok(arr(s.incomeEvents),'STATE_LIMIT');
+ if(playing)ok(arr(s.rounds),'STATE_LIMIT');
  if(collecting){ok(arr(s.history)&&arr(s.disposals),'STATE_LIMIT')}
  else{ok(eq(s.progress,{level:1,xp:0}),'INVALID_FIXTURE_PROGRESS');ok(economic?s.rewardClaims.length===0:s.rewardClaims.length<=1&&s.rewardClaims.every(x=>x==='i1-fixture-credit'),'INVALID_CLAIMS')}
  let pending=0,spent=0;const captured=new Set();
@@ -92,6 +94,7 @@ function validateState(s){
   creditTokens=f.certificate?rules.completion.tokens:0;
  }else if(!economic){creditCoins=s.rewardClaims.length*rules.rewardCoins;creditTokens=s.rewardClaims.length*rules.rewardTokens}
  if(earning){const income=incomeCredits(s,eq,canonical);creditCoins+=income.coins;creditTokens+=income.tokens}
+ if(playing){const credits=activityCredits(s);creditCoins+=credits.coins;creditTokens+=credits.tokens}
  ok(s.wallet.coins===rules.coins+creditCoins-acquired*rules.boxCost&&s.wallet.tokens===rules.tokens+creditTokens-spent*rules.clawCost,'WALLET_CONSERVATION');
  validateRoom(s);
  return s;
@@ -101,7 +104,8 @@ function newGame({profileId='game-'+globalThis.crypto.randomUUID(),draw}={}){
  const s={schema:SCHEMA,ruleset:RULESET,profileId,revision:0,wallet:{coins:rules.coins,tokens:rules.tokens},box:F.newSession(draw,()=> 'forest-'+profileId),inventory:[],layout:null,attempts:[],rewardClaims:[],unlocks:[F.SERIES_ID],progress:{level:1,xp:0},discovered:[],receipts:[]};
  if(economic)s.oddsVersion=rules.oddsVersion;
  if(collecting){s.history=[];s.disposals=[]}
- if(earning)s.incomeEvents=[]
+ if(earning)s.incomeEvents=[];
+ if(playing)s.rounds=[]
  s.layout=initialRoom(s);return validateState(s);
 }
 function grant(s,catalogId,provenance){
@@ -156,6 +160,9 @@ function transition(s,c,draw,id,today){
  case 'daily-gift':case 'reserve-gift':{
   ok(earning,'INVALID_COMMAND');claimGift(s,c,id,today??localDate());break;
  }
+ case 'activity-start':case 'activity-flip':case 'activity-hint':case 'activity-sort':case 'activity-cancel':{
+  ok(playing,'INVALID_COMMAND');activityCommand(s,c,id);break;
+ }
  case 'fixture-credit':
   ok(!economic&&keys(c,['type']),'INVALID_COMMAND');if(!s.rewardClaims.length){s.rewardClaims.push('i1-fixture-credit');s.wallet.coins+=rules.rewardCoins;s.wallet.tokens+=rules.rewardTokens}break;
  default:fail('INVALID_COMMAND');
@@ -182,7 +189,7 @@ function playerView(s,{today}={}){
  return {schema:SCHEMA,ruleset:RULESET,...(economic?{oddsVersion:rules.oddsVersion}:{}),profileId:s.profileId,revision:s.revision,wallet:clone(s.wallet),
  box:{...box,...(collecting?{odds:F.publicOdds(new Set(s.discovered))}:{}),collection:(collecting?box.collection.filter(t=>byBox.has(t.sourceBoxId)):box.collection).map(toy),active:box.active?.toy?{...box.active,toy:toy(box.active.toy)}:box.active},inventory:clone(s.inventory),
  room:roomView(s),unlocks:clone(s.unlocks),progress:clone(s.progress),discovered:clone(s.discovered),
- pending:active(s)?clone(active(s)):null,...(collecting?{collector:collectionPlayerView(s)}:{}),...(earning?{income:incomeView(s,today??localDate())}:{})};
+ pending:active(s)?clone(active(s)):null,...(collecting?{collector:collectionPlayerView(s)}:{}),...(earning?{income:incomeView(s,today??localDate())}:{}),...(playing?{activities:activityView(s)}:{})};
 }
 function encodeSave(s){validateState(s);const v=JSON.stringify({format:'gachabox-save',version:saveVersion,state:s});ok(size(v)<=MAX_SAVE_BYTES,'SAVE_LIMIT');return v}
 function decodeSave(v){
@@ -195,13 +202,14 @@ function decodeSave(v){
 
  return Object.freeze({newGame,validateState,applyCommand,playerView,encodeSave,decodeSave});
 }
-const fixtureCore=createCore(FIXTURE_RULESET),economyCore=createCore(ECONOMY_RULESET),collectionCore=createCore(COLLECTION_RULESET),incomeCore=createCore(INCOME_RULESET);
+const fixtureCore=createCore(FIXTURE_RULESET),economyCore=createCore(ECONOMY_RULESET),collectionCore=createCore(COLLECTION_RULESET),incomeCore=createCore(INCOME_RULESET),activitiesCore=createCore(ACTIVITIES_RULESET);
 export const {newGame,validateState,applyCommand,playerView,encodeSave,decodeSave}=fixtureCore;
 export function gameCoreForRuleset(ruleset){
  if(ruleset===FIXTURE_RULESET)return fixtureCore;
  if(ruleset===ECONOMY_RULESET)return economyCore;
  if(ruleset===COLLECTION_RULESET)return collectionCore;
  if(ruleset===INCOME_RULESET)return incomeCore;
+ if(ruleset===ACTIVITIES_RULESET)return activitiesCore;
  throw Error('RULESET_MISMATCH');
 }
 
@@ -224,3 +232,18 @@ export function upgradeI4Save(json){
  if(!Number.isSafeInteger(next.revision))throw Error('REVISION_EXHAUSTED');
  return incomeCore.encodeSave(next);
 }
+
+ // Explicit copy from a compatible B backup only, before beginning v4.
+export function upgradeToActivitiesSave(json){
+ if(typeof json!=='string'||json.length>MAX_SAVE_BYTES||new TextEncoder().encode(json).length>MAX_SAVE_BYTES)failUpgrade('INVALID_SAVE_SIZE');
+ let envelope;try{envelope=JSON.parse(json)}catch{failUpgrade('INVALID_SAVE_JSON')}
+ const oldRules=envelope?.state?.ruleset;
+ if(oldRules===ECONOMY_RULESET)json=upgradeI3Save(json);
+ if(oldRules===ECONOMY_RULESET||oldRules===COLLECTION_RULESET)json=upgradeI4Save(json);
+ const old=incomeCore.decodeSave(json);
+ if(old.attempts.some(a=>a.status==='pending'))throw Error('ATTEMPT_ACTIVE');
+ const next={...structuredClone(old),schema:4,ruleset:ACTIVITIES_RULESET,revision:old.revision+1,rounds:[]};
+ if(!Number.isSafeInteger(next.revision))throw Error('REVISION_EXHAUSTED');
+ return activitiesCore.encodeSave(next);
+}
+function failUpgrade(code){throw Error(code)}
