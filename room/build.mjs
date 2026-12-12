@@ -1,0 +1,32 @@
+import {build} from 'esbuild';
+import {mkdir,cp,rm,writeFile,readFile,stat} from 'node:fs/promises';
+import {join,dirname} from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import assert from 'node:assert/strict';
+import {GEOMETRY} from './core/placement.mjs';
+import {ROSTER,LOCK,versionOf,validateManifest} from '../toy-series/catalog.mjs';
+const dir='room-dist',testDir='room-test-dist',pages='a2c92da04de88a55181e26d15cbcea2ee56f3e4c',artHead='e3a0b608f1dc58c6d40d7073a2625a1c4af3e5fb';
+const readPinned=path=>execFileSync('git',['show',pages+':series-r2/assets/'+path],{maxBuffer:4*1024*1024});
+const hash=b=>createHash('sha256').update(b).digest('hex');
+const manifestBytes=readPinned('manifest.json'),manifest=JSON.parse(manifestBytes);
+assert.equal(hash(manifestBytes),'55e685a31d66b6b970f49e5009a77acc4b5e71ff3c921a725528a9cd45ed5030');validateManifest(manifest,{requirePreviews:true});
+assert.equal(GEOMETRY.acceptedArtHead,artHead);assert.equal(GEOMETRY.items.length,6);
+await rm(dir,{recursive:true,force:true});await rm(testDir,{recursive:true,force:true});await mkdir(dir,{recursive:true});await mkdir(testDir,{recursive:true});
+let modelBytes=0,previewBytes=0;
+for(const item of GEOMETRY.items){
+ const a=manifest.assets.find(a=>a.assetId===item.assetId),c=manifest.catalog.find(c=>c.trialTypeId===item.catalogId);
+ assert.ok(a&&c);assert.equal(c.assetId,item.assetId);assert.equal(c.assetVersion,item.assetVersion);assert.equal(a.assetVersion,versionOf(item.assetId));assert.equal(a.sha256,item.sha256);assert.equal(a.sha256,LOCK[item.assetId].sha256);assert.equal(a.file,item.file);assert.deepEqual(a.bounds,item.sourceBounds);assert.deepEqual(a.pivot,item.sourcePivot);assert.equal(a.bounds[1][1]-a.bounds[0][1],item.sourceHeight);
+ const bytes=readPinned(a.file);assert.equal(hash(bytes),item.sha256);assert.equal(bytes.length,a.bytes);const dest=join(dir,'assets',a.file);await mkdir(dirname(dest),{recursive:true});await writeFile(dest,bytes);modelBytes+=bytes.length;
+ const thumb=readPinned(a.preview.file);assert.equal(hash(thumb),a.preview.sha256);assert.equal(thumb.length,a.preview.bytes);const img=join(dir,'assets',a.preview.file);await mkdir(dirname(img),{recursive:true});await writeFile(img,thumb);previewBytes+=thumb.length;
+ console.log('ROOM_BIND '+item.catalogId+' '+item.sha256+' '+a.preview.sha256);
+}
+for(const p of ['index.html','style.css'])await cp('room/'+p,dir+'/'+p);
+await mkdir(dir+'/licenses',{recursive:true});await cp('node_modules/three/LICENSE',dir+'/licenses/three-LICENSE.txt');await cp('toy-series/NOTICE.txt',dir+'/licenses/ORIGINAL-ASSETS.txt');
+await build({entryPoints:['room/app.mjs'],bundle:true,format:'esm',target:'safari17',minify:true,legalComments:'linked',outfile:dir+'/app.js'});
+await build({entryPoints:['room/test/harness.mjs'],bundle:true,format:'esm',target:'safari17',outfile:testDir+'/harness.js'});
+await writeFile(testDir+'/harness.html','<!doctype html><meta charset="utf-8"><title>Room test harness</title><script type="module" src="harness.js"></script>');
+const appBytes=(await stat(dir+'/app.js')).size,bootBytes=appBytes+(await stat(dir+'/index.html')).size+(await stat(dir+'/style.css')).size;
+assert.ok(bootBytes<=1572864,'room boot budget');assert.ok(appBytes+modelBytes+previewBytes<=7*1024*1024,'room static asset budget');
+await writeFile(dir+'/build-meta.json',JSON.stringify({head:process.env.ROOM_HEAD||'local',stage:'GACHA-05-R1',acceptedArtHead:artHead,acceptedPages:pages,geometryVersion:GEOMETRY.layoutVersion,geometrySha256:hash(await readFile('room/core/geometry.json')),appBytes,modelBytes,previewBytes,bootBytes}));
+console.log('ROOM_BUILD '+JSON.stringify({appBytes,modelBytes,previewBytes,bootBytes}));
