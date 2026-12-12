@@ -13,7 +13,7 @@ const stock=(r=seriesRegistry)=>r.adoptForest(F.newSession(()=>9999,()=> 'forest
 const grant=(r,id,n)=>{const a=r.type(id);return {instanceId:'test-'+n,catalogId:id,catalogVersion:a.catalogVersion,assetId:a.asset.assetId,assetVersion:a.asset.assetVersion}};
 test('Forest exact table, core and old session/box identities preserved',()=>{
  const r=seriesRegistry,s=stock(r),orig=s[forest].session;
- assert.equal(r.get(forest).core,F.core);assert.deepEqual(r.get(forest).table,F.TABLE);
+ assert.equal(r.get(forest).core,F.core);assert.deepEqual(r.get(forest).table,F.TABLE);assert.deepEqual(r.get(forest).publicOdds(),F.publicOdds());
  for(let i=0;i<10000;i++)assert.equal(selectTicket(i,r.get(forest).table),F.selectTicket(i));
  const boxId=F.publicView(orig).shelf[0].boxId,c={type:'acquire',boxId};const n=r.transition(s,p,forest,c);
  assert.equal(F.encodeSession(n[forest].session),F.encodeSession(F.transition(orig,c)));
@@ -23,7 +23,7 @@ test('Forest exact table, core and old session/box identities preserved',()=>{
 test('independent shelves and immutable outcome/odds binding, no draws on unlock retry',()=>{
  const r=reg(),s=stock(r);let count=0;const draw=()=>{count++;return 9999};
  assert.throws(()=>r.openSeries(s,p,'demo-blue',2,draw),/SERIES_LOCKED/);assert.equal(count,0);
- const b=r.openSeries(s,p,'demo-blue',3,draw),g=r.openSeries(b,p,'demo-gold',3,draw);assert.equal(count,12);assert.equal(r.openSeries(g,p,'demo-blue',3,draw),g);assert.equal(count,12);
+ const b=r.openSeries(s,p,'demo-blue',3,draw),g=r.openSeries(b,p,'demo-gold',3,draw);assert.equal(count,12);assert.equal(r.openSeries(g,p,'demo-blue',3,draw),g);assert.equal(r.openSeries(g,p,'demo-blue',1,draw),g);assert.equal(count,12);
  const bx=r.playerView(g,p,[]).find(x=>x.seriesId==='demo-blue').box.shelf[0].boxId;
  assert.throws(()=>r.transition(g,p,'demo-gold',{type:'acquire',boxId:bx},draw),/UNKNOWN_BOX/);
  let x=r.transition(g,p,'demo-blue',{type:'acquire',boxId:bx},draw);

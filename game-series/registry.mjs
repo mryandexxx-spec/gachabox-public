@@ -41,6 +41,7 @@ export function createSeriesRegistry(extra=[]){
   const items=new Map(definition.items.map(x=>[x.id,x]));
   function itemById(key){const i=items.get(key);ok(i,'UNKNOWN_SERIES_ITEM');return i}
   function publicOdds(discovered=new Set()){
+   if(definition.seriesId===FOREST)return Forest.publicOdds(discovered);
    return {seriesId:definition.seriesId,catalogVersion:definition.catalogVersion,oddsVersion:definition.oddsVersion,total:WEIGHT_TOTAL,
     items:table.map(row=>row.rarity==='secret'&&!discovered.has(row.id)?{name:'Секретная фигурка',rarity:row.rarity,weight:row.weight}:{id:row.id,name:row.name,rarity:row.rarity,weight:row.weight})};
   }
@@ -69,8 +70,8 @@ export function createSeriesRegistry(extra=[]){
  }
  function openSeries(sessions,profileId,seriesId,level,draw=randomTicket){
   validateSessions(sessions,profileId);const s=get(seriesId);
-  ok(Number.isSafeInteger(level)&&level>=s.definition.unlockLevel,'SERIES_LOCKED');
-  if(Object.hasOwn(sessions,seriesId))return sessions;
+  if(Object.hasOwn(sessions,seriesId))return sessions; // Unlocked series never close again.
+  ok(Number.isSafeInteger(level)&&level>=s.definition.unlockLevel&&level<=B.xp.levels.length,'SERIES_LOCKED');
   const session=s.core.newSession(draw,()=>sessionId(s,profileId));
   return validateSessions({...sessions,[seriesId]:wrap(s,session)},profileId);
  }
