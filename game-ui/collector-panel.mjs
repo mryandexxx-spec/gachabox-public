@@ -10,15 +10,19 @@ export function createCollectorPanel(dispatch){
  const message=t=>{$('collector-action-status').textContent=t};
  const countByType=()=>{const counts=new Map();for(const i of v?.inventory??[])counts.set(i.catalogId,(counts.get(i.catalogId)||0)+1);return counts};
  function selectedByType(){const counts=new Map();for(const c of v?.collector.copies??[])if(selected.has(c.instanceId))counts.set(c.catalogId,(counts.get(c.catalogId)||0)+1);return counts}
- function selectedTarget(){return v?.collector.targetOptions.find(o=>String(o.slot)===target.value)}
+ function targets(){
+  const c=v?.collector;if(!c)return [];
+  return c.seriesTargets?c.seriesTargets.flatMap(group=>group.targetOptions.map(o=>({...o,seriesId:group.seriesId,value:group.seriesId+':'+o.slot,seriesName:v.series.find(s=>s.seriesId===group.seriesId)?.name??group.seriesId}))):c.targetOptions.map(o=>({...o,value:String(o.slot)}));
+ }
+ function selectedTarget(){return targets().find(o=>o.value===target.value)}
  function selectionUI(){
   const o=selectedTarget(),n=selected.size,counts=countByType(),chosen=selectedByType(),copies=new Map((v?.collector.copies??[]).map(c=>[c.instanceId,c]));
   $('collector-selection').textContent=o?'Выбрано '+n+' из '+o.cost+' дополнительных экземпляров':'Выбери желаемую игрушку';
-  $('collector-exchange').disabled=locked||!o||n!==o.cost;
+  $('collector-exchange').disabled=locked||!o||n!==o.cost||!!o.seriesId&&[...selected].some(id=>copies.get(id)?.seriesId!==o.seriesId);
   for(const input of list.querySelectorAll('input[type=checkbox]')){
    const c=copies.get(input.value),used=chosen.get(c?.catalogId)||0;
    input.checked=selected.has(input.value);
-   input.disabled=locked||!c?.eligible||(!input.checked&&(!o||n>=o.cost||used>=counts.get(c.catalogId)-1));
+   input.disabled=locked||!c?.eligible||!!o?.seriesId&&c.seriesId!==o.seriesId||(!input.checked&&(!o||n>=o.cost||used>=counts.get(c.catalogId)-1));
   }
  }
  function render(view,busy,broken){
@@ -38,12 +42,17 @@ export function createCollectorPanel(dispatch){
    const done=c.achievements.includes(id),row=el('span','collector-milestone'+(done?' earned':''),(done?'✓ ':'◇ ')+title);row.dataset.earned=String(done);return row
   }));
   $('collector-eligibility').textContent=c.eligibility.nextSeries?'Уровень для следующей серии и автомата достигнут. Новый контент ещё готовится.':c.eligibility.extraDecor?'Уровень для дополнительного декора достигнут. Новый декор ещё готовится.':'Уровень 2 — дополнительный декор; уровень 3 — следующая серия и автомат.';
+  if(c.series){
+   for(const s of c.series.filter(s=>s.complete&&s.seriesId!=='forest-secrets'))$('collector-achievements').append(el('span','collector-milestone earned','✓ '+(v.series.find(x=>x.seriesId===s.seriesId)?.name??'Серия')+' · собрана'));
+   if(v.series.length>1)$('collector-eligibility').textContent='Открывай новые серии в магазине. Уже открытые коллекции остаются доступны.';
+  }
   $('collector-certificate').hidden=!c.certificate;
   $('collector-duplicates').textContent='Доступно для обмена: '+c.available+' · собрано '+v.discovered.length+' из '+v.room.album.totalTypes+' видов';
   const available=new Set(c.copies.filter(i=>i.eligible).map(i=>i.instanceId));
   selected=new Set([...selected].filter(id=>available.has(id)));
-  const previous=target.value;target.replaceChildren(...c.targetOptions.map(o=>{const option=el('option','',o.name+' · '+o.cost+' экз.');option.value=String(o.slot);return option}));
-  if(c.targetOptions.some(o=>String(o.slot)===previous))target.value=previous;
+  const previous=target.value,options=targets();target.replaceChildren(...options.map(o=>{const option=el('option','',(o.seriesName?o.seriesName+' · ':'')+o.name+' · '+o.cost+' экз.');option.value=o.value;return option}));
+  if(options.some(o=>o.value===previous))target.value=previous;
+  const series=selectedTarget()?.seriesId;if(series)selected=new Set([...selected].filter(id=>c.copies.some(x=>x.instanceId===id&&x.seriesId===series)));
   target.disabled=locked;
   const names=new Map(v.room.album.cards.filter(x=>x.discovered).map(x=>[x.catalogId,x]));
   list.replaceChildren(...c.copies.map(copy=>{
@@ -70,7 +79,7 @@ export function createCollectorPanel(dispatch){
  $('collector-exchange').addEventListener('click',()=>{
   const o=selectedTarget();if(locked||!o||selected.size!==o.cost)return;
   if(!confirm('Обменять '+o.cost+' выбранных экземпляров на «'+o.name+'»? Последние копии останутся у тебя.'))return;
-  dispatch({type:'exchange',instanceIds:[...selected],targetSlot:o.slot,confirmed:true},'Обмен выполнен. Новая игрушка в коллекции.');
+  dispatch({type:'exchange',instanceIds:[...selected],targetSlot:o.slot,confirmed:true,...(o.seriesId?{seriesId:o.seriesId}:{})},'Обмен выполнен. Новая игрушка в коллекции.');
  });
  return Object.freeze({render,message,isOpen:()=>dialog.open});
 }

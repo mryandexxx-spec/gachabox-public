@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {BLUE,clawView,roomArt} from '../theme-blue/palette.mjs';
+import * as C6 from './series-transforms.mjs';
 const once=(s,a,b)=>{assert.equal(s.split(a).length,2,'expected exact source boundary: '+a.slice(0,90));return s.replace(a,b)};
 export const sourceLocks={
  'forest-box/app.mjs':'aa182085027a7a2b5c5f55930adae5d9b99d5965',
@@ -8,6 +9,7 @@ export const sourceLocks={
  'blind-box/visual/scene.mjs':'72811ea4d6ba90a5d3239453b2e47600700e01c8',
  'forest-claw/view.mjs':'65c4aa45c622d272b7a716efb008d65d19f73927',
  'room-r3/app.mjs':'c9c8b4b0761e943b6bd5f33db85d82cace437912',
+ 'room-r3/visual/view.mjs':'3ffd2a28ba9ab5e354862ff74ba1af42113d3746',
  'room-r2/visual/art.mjs':'cffadfd8fb27e9c2d8af1ec6a61649161ad50b55'
 };
 function boxApp(s){
@@ -62,19 +64,20 @@ function roomApp(s){
  return s;
 }
 export const transforms={
- 'forest-box/app.mjs':boxApp,
- 'forest-box/loader.mjs':s=>once(s,"'assets/toys/'+record.file","'assets/'+record.file"),
- 'blind-box/visual/app-core.mjs':boxCore,
+ 'forest-box/app.mjs':(s,o)=>o.series?C6.seriesBoxApp(boxApp(s)):boxApp(s),
+ 'forest-box/loader.mjs':(s,o)=>{const a=once(s,"'assets/toys/'+record.file","'assets/'+record.file");return o.series?C6.seriesBoxLoader(a):a},
+ 'blind-box/visual/app-core.mjs':(s,o)=>o.series?C6.seriesBoxCore(boxCore(s,o),o):boxCore(s,o),
  'blind-box/visual/scene.mjs':boxScene,
  'forest-claw/view.mjs':clawView,
- 'room-r3/app.mjs':roomApp,
+ 'room-r3/app.mjs':(s,o)=>o.series?C6.seriesRoomApp(roomApp(s)):roomApp(s),
+ 'room-r3/visual/view.mjs':(s,o)=>o.series?C6.seriesRoomView(s):s,
  'room-r2/visual/art.mjs':roomArt
 };
 const routes=[['index.html','✦','Бутик'],['claw.html','✧','Автомат'],['boxes.html','▣','Коробки'],['room.html','⌂','Комната']];
 export function chrome(current){
  return '<div class="game-chrome"><div class="game-wallet" aria-label="Игровой кошелёк"><span><i></i><b id="game-coins">—</b> монет</span><span><i class="token"></i><b id="game-tokens">—</b> жетонов</span><span><i class="toy"></i><b id="game-count">—</b> игрушек</span></div><nav id="game-nav" aria-label="Локации">'+routes.map(([path,icon,label])=>'<button type="button" disabled data-game-route="'+path+'"'+(path===current?' aria-current="page"':'')+'><span aria-hidden="true">'+icon+'</span>'+label+'</button>').join('')+'</nav><p id="game-notice" role="status" hidden></p></div>';
 }
-export function pageHTML(s,page,{economy=false,collection=false,activities=false}={}){
+export function pageHTML(s,page,{economy=false,collection=false,activities=false,series=false}={}){
  const file=page==='claw'?'claw.html':page==='boxes'?'boxes.html':page==='room'?'room.html':'index.html';
  if(page==='hub'){
   if(economy){
@@ -92,6 +95,7 @@ export function pageHTML(s,page,{economy=false,collection=false,activities=false
    s=once(s,'</head>','<link rel="stylesheet" href="./activities.css"></head>');
    s=once(s,'</main>',"</main><dialog id=\"activity-dialog\" aria-label=\"Мини-игра\"><div class=\"activity-head\"><h2 id=\"activity-title\">Игровая полка</h2><button id=\"activity-close\">Закрыть</button></div><p id=\"activity-progress\" class=\"activity-progress\"></p><p id=\"activity-guide\" class=\"activity-guide\"></p><div id=\"activity-grid\" class=\"activity-grid\" hidden></div><div id=\"activity-bins\" class=\"activity-bins\" hidden></div><p id=\"activity-message\" role=\"status\"></p><div class=\"activity-actions\"><button id=\"activity-hint\" hidden>Показать карточки</button><button id=\"activity-cancel\" hidden>Отменить раунд</button></div><div id=\"activity-finish\" class=\"activity-finish\" hidden><div class=\"eyebrow\">ПОЛКА СОБРАНА</div><strong id=\"activity-finish-text\"></strong><p>Награда уже в твоём кошельке.</p></div><button id=\"activity-again\" hidden>Сыграть ещё раз</button></dialog>");
   }
+  if(series)s=once(s,'Можно начать заново или импортировать копию I4/I3 до начала новой игры. Исходное сохранение останется неизменным.','Можно импортировать копию прежнего прогресса B (I3–I5) до начала игры. Исходное сохранение останется неизменным.');
   return once(once(s,'<body>','<body data-game-page="hub">'),'<!-- GAME_CHROME -->',chrome(file));
  }
  s=once(s,'<body>','<body data-game-page="'+page+'">');
@@ -114,6 +118,7 @@ export function pageHTML(s,page,{economy=false,collection=false,activities=false
   s=once(s,'src="./app.js"','src="./boxes.js"');
   s=once(s,'assets/toys/NOTICE.txt','assets/NOTICE.txt');
   if(economy)s=once(s,'Пробные шансы · не релизный баланс.','Утверждённые шансы B · тестовая версия экономики.');
+  if(series)s=once(s,'</nav></header>','</nav><label id="series-choice" class="series-choice" hidden><span>Коллекция</span><select id="series-select" aria-label="Коллекция"></select></label></header>');
  }else{
   s=once(s,'GACHABOX · COLLECTION ROOM','GACHABOX · ЛИЧНОЕ ПРОСТРАНСТВО');
   s=once(s,'<a href="../forest-boxes/">Коробки</a>','');
@@ -122,6 +127,7 @@ export function pageHTML(s,page,{economy=false,collection=false,activities=false
   s=once(s,'src="app.js"','src="./room.js"');
   const start=s.indexOf('<dialog id="backup-sheet">'),end=s.indexOf('</dialog>',start);assert.ok(start>=0&&end>start);
   s=s.slice(0,start)+'<dialog id="backup-sheet"><p>Полное сохранение доступно в бутике.</p></dialog>'+s.slice(end+9);
+  if(series){s=once(s,'<p id="album-summary"></p>','<label id="album-series-choice" class="series-choice" hidden><span>Коллекция</span><select id="album-series" aria-label="Коллекция альбома"></select></label><p id="album-summary"></p>');s=once(s,'<span class="tag">Лесные секреты</span>','<span class="tag">Коллекции</span>');s=once(s,'<div class="eyebrow">ЛЕСНЫЕ СЕКРЕТЫ</div>','<div class="eyebrow">МОИ КОЛЛЕКЦИИ</div>')}
  }
  if(!s.includes('rel="manifest"'))s=once(s,'</head>','<meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"></head>');
  s=once(s,'</head>','<link rel="stylesheet" href="./game.css"></head>');

@@ -6,10 +6,11 @@ import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {LOCK,ROSTER} from '../toy-series/catalog.mjs';
 import {sourceLocks,transforms,pageHTML,boxChrome} from './transform.mjs';
-import {FIXTURE_RULESET,ECONOMY_RULESET,COLLECTION_RULESET,ACTIVITIES_RULESET,rulesFor} from '../game-core/economy.mjs';
-const variant=process.env.GACHA_BUILD??'i2b';assert.ok(['i2b','i3','i4','i5'].includes(variant),'unknown build variant');
-const activities=variant==='i5',collection=variant==='i4'||activities,economy=variant==='i3'||collection,ruleset=activities?ACTIVITIES_RULESET:collection?COLLECTION_RULESET:economy?ECONOMY_RULESET:FIXTURE_RULESET,rules=rulesFor(ruleset);
-const out=activities?'game-i5-dist':collection?'game-i4-dist':economy?'game-i3-dist':'game-i2b-dist',head=(activities?process.env.I5_HEAD:collection?process.env.I4_HEAD:economy?process.env.I3_HEAD:process.env.I2B_HEAD)||'local';
+import {FIXTURE_RULESET,ECONOMY_RULESET,COLLECTION_RULESET,ACTIVITIES_RULESET,SERIES_RULESET,rulesFor} from '../game-core/economy.mjs';
+const variant=process.env.GACHA_BUILD??'i2b';assert.ok(['i2b','i3','i4','i5','c6'].includes(variant),'unknown build variant');
+const series=variant==='c6',seriesFixture=process.env.GACHA_C6_FIXTURE==='1';assert.ok(!seriesFixture||series,'fixture only for C6');
+const activities=variant==='i5'||series,collection=variant==='i4'||activities,economy=variant==='i3'||collection,ruleset=series?SERIES_RULESET:activities?ACTIVITIES_RULESET:collection?COLLECTION_RULESET:economy?ECONOMY_RULESET:FIXTURE_RULESET,rules=rulesFor(ruleset);
+const out=series?(seriesFixture?'game-c6-test-dist':'game-c6-dist'):activities?'game-i5-dist':collection?'game-i4-dist':economy?'game-i3-dist':'game-i2b-dist',head=(series?process.env.C6_HEAD:activities?process.env.I5_HEAD:collection?process.env.I4_HEAD:economy?process.env.I3_HEAD:process.env.I2B_HEAD)||'local';
 const pages={claw:'ca5fb20adcb229b5f3bd75de6e55fe784cb1a19b',boxes:'15264f77d4b5b4fa2ae676bd3c0795ab910c06d4',room:'1c3aca2427fdbcaeab9e29149907a61a4e69fc14'};
 const prefixes={claw:'claw-blue',boxes:'forest-boxes',room:'room-r3'};
 const git=(...args)=>execFileSync('git',args,{maxBuffer:24*1024*1024});
@@ -39,6 +40,13 @@ for(const a of meta.room.assetBindings){
  }
  await write(a.file,data);
 }
+if(seriesFixture){
+ const {fixtureSources,extraGeometry}=await import('../game-series/ui-fixture-definitions.mjs');
+ for(const {source,catalogId} of fixtureSources){
+  const g=extraGeometry.find(x=>x.catalogId===catalogId),data=pinned('room','assets/'+source.file);assert.equal(hash(data),source.sha256);await write('assets/'+g.file,data);
+  const preview='assets/previews/'+source.assetId+'-v'+source.assetVersion+'-r2.png',p=meta.room.assetBindings.find(a=>a.file===preview);assert.ok(p);const bytes=pinned('room',preview);assert.equal(hash(bytes),p.sha256);await write('assets/'+g.preview,bytes);
+ }
+}
 for(const [id,path,dest] of [
  ['claw','licenses/_dimforge_rapier3d-compat-LICENSE','licenses/rapier-LICENSE.txt'],
  ['room','licenses/three-LICENSE.txt','licenses/three-LICENSE.txt'],
@@ -54,15 +62,17 @@ await cp('game-ui/game.css',join(out,'game.css'));await cp('game-ui/hub.css',joi
 if(collection)await cp('game-ui/collector.css',join(out,'collector.css'));
 if(activities)await cp('game-ui/activities.css',join(out,'activities.css'));
 const manifest=JSON.parse(pinned('claw','manifest.webmanifest'));manifest.name=activities?'GachaBox · Игровая полка':collection?'GachaBox · Коллекционер':economy?'GachaBox · Экономика B':'GachaBox';manifest.start_url='./';manifest.scope='./';await write('manifest.webmanifest',JSON.stringify(manifest,null,2));
-await write('index.html',pageHTML(await readFile('game-ui/index.html','utf8'),'hub',{economy,collection,activities}));
-for(const [id,page] of [['claw','claw'],['boxes','boxes'],['room','room']])await write(page+'.html',pageHTML(pinned(id,'index.html').toString('utf8'),page,{economy,collection,activities}));
+await write('index.html',pageHTML(await readFile('game-ui/index.html','utf8'),'hub',{economy,collection,activities,series}));
+for(const [id,page] of [['claw','claw'],['boxes','boxes'],['room','room']])await write(page+'.html',pageHTML(pinned(id,'index.html').toString('utf8'),page,{economy,collection,activities,series}));
 for(const [path,sha] of Object.entries(sourceLocks))assert.equal(blob(await readFile(path)),sha,path+' source drift');
 const used=new Set();
 const plugin={name:'exact-admitted-scene-adapters',setup(b){
  b.onLoad({filter:/\.mjs$/},async a=>{
-  const path=relative(process.cwd(),a.path).replaceAll('\\','/'),fn=transforms[path];if(!fn)return;
+  const path=relative(process.cwd(),a.path).replaceAll('\\','/');
+  if(seriesFixture&&path==='game-series/content.mjs')return {contents:"export {extraDefinitions,extraGeometry} from './ui-fixture-definitions.mjs';",loader:'js',resolveDir:dirname(a.path)};
+  const fn=transforms[path];if(!fn)return;
   const bytes=await readFile(a.path);assert.equal(blob(bytes),sourceLocks[path]);used.add(path);
-  return {contents:fn(bytes.toString('utf8'),{boxCost:rules.boxCost}),loader:'js',resolveDir:dirname(a.path)};
+  return {contents:fn(bytes.toString('utf8'),{boxCost:rules.boxCost,series}),loader:'js',resolveDir:dirname(a.path)};
  });
 }};
 for(const [entry,file] of [['game-ui/hub.mjs','hub.js'],['game-ui/claw.mjs','claw.js'],['forest-box/app.mjs','boxes.js'],['room-r3/app.mjs','room.js']]){
@@ -72,5 +82,5 @@ assert.deepEqual([...used].sort(),Object.keys(transforms).sort());
 const bundles={};for(const file of ['hub.js','claw.js','boxes.js','room.js'])bundles[file]=(await stat(join(out,file))).size;
 assert.ok(bundles['claw.js']<=6*1024*1024);
 for(const file of ['hub.js','boxes.js','room.js'])assert.ok(bundles[file]<=1572864,file+' boot budget');
-const result={head,stage:activities?'GACHA-06-I5BC':collection?'GACHA-06-I4B':economy?'GACHA-06-I3':'GACHA-06-I2B',ruleset,...(activities?{saveVersion:4}:collection?{saveVersion:2}:{}),...(economy?{oddsVersion:rules.oddsVersion}:{}),acceptedArtHead:art,sourcePages:pages,assetBindings:meta.room.assetBindings,bundles};
-await write('build-meta.json',JSON.stringify(result));console.log((activities?'I5BC_BUILD ':collection?'I4B_BUILD ':economy?'I3_BUILD ':'I2B_BUILD ')+JSON.stringify(result));
+const result={head,stage:series?'GACHA-06-C6C':activities?'GACHA-06-I5BC':collection?'GACHA-06-I4B':economy?'GACHA-06-I3':'GACHA-06-I2B',ruleset,...(series?{saveVersion:5,fixtureOnly:seriesFixture}:activities?{saveVersion:4}:collection?{saveVersion:2}:{}),...(economy?{oddsVersion:rules.oddsVersion}:{}),acceptedArtHead:art,sourcePages:pages,assetBindings:meta.room.assetBindings,bundles};
+await write('build-meta.json',JSON.stringify(result));console.log((series?'C6C_BUILD ':activities?'I5BC_BUILD ':collection?'I4B_BUILD ':economy?'I3_BUILD ':'I2B_BUILD ')+JSON.stringify(result));

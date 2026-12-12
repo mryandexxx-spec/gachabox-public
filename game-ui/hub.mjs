@@ -1,9 +1,9 @@
 import {acquireLease} from '../game-runtime/session.mjs';
 import {openGameStore} from '../game-core/store.mjs';
-import {ACTIVE_DB as DB_NAME,ACTIVE_CORE,IS_ECONOMY,IS_COLLECTION,IS_ACTIVITIES} from './active-rules.mjs';
+import {ACTIVE_DB as DB_NAME,ACTIVE_CORE,IS_ECONOMY,IS_COLLECTION,IS_ACTIVITIES,IS_SERIES} from './active-rules.mjs';
 import {requestFor} from '../game-core/adapters.mjs';
-import {MAX_SAVE_BYTES,upgradeI3Save,upgradeToActivitiesSave} from '../game-core/state.mjs';
-import {ECONOMY_RULESET,COLLECTION_RULESET,INCOME_RULESET} from '../game-core/economy.mjs';
+import {MAX_SAVE_BYTES,upgradeI3Save,upgradeToActivitiesSave,upgradeToSeriesSave} from '../game-core/state.mjs';
+import {ECONOMY_RULESET,COLLECTION_RULESET,INCOME_RULESET,ACTIVITIES_RULESET} from '../game-core/economy.mjs';
 import {localDate} from '../game-core/income.mjs';
 import {createActivitiesPanel} from './activities-panel.mjs';
 import {createCollectorPanel} from './collector-panel.mjs';
@@ -78,7 +78,7 @@ async function boot(){
    if(IS_ECONOMY||!v)return;const before=v.wallet;v=await store.dispatch(requestFor(v,{type:'fixture-credit'}));
    notice(before.coins===v.wallet.coins&&before.tokens===v.wallet.tokens?'Пробный подарок уже получен.':'Пробный подарок получен.');
   }));
-  $('save-export').addEventListener('click',()=>run(async()=>{download(await store.exportSave(),IS_ACTIVITIES?'gachabox-activities-b-save.json':IS_COLLECTION?'gachabox-collection-b-save.json':IS_ECONOMY?'gachabox-economy-b-save.json':'gachabox-i2-save.json');notice('Файл передан браузеру для сохранения.')}))
+  $('save-export').addEventListener('click',()=>run(async()=>{download(await store.exportSave(),IS_SERIES?'gachabox-series-b-save.json':IS_ACTIVITIES?'gachabox-activities-b-save.json':IS_COLLECTION?'gachabox-collection-b-save.json':IS_ECONOMY?'gachabox-economy-b-save.json':'gachabox-i2-save.json');notice('Файл передан браузеру для сохранения.')}))
   $('save-raw').addEventListener('click',()=>run(async()=>{download(await store.exportRaw(),'gachabox-damaged-raw.json');notice('Повреждённая копия сохранена отдельно.')}))
   $('save-recovery').addEventListener('click',()=>run(async()=>{
    const value=await store.exportRecovery();if(value===null){notice('Предыдущей резервной копии пока нет.');return}
@@ -94,7 +94,13 @@ async function boot(){
     let json=await f.text();
     if(IS_COLLECTION){
      let envelope;try{envelope=JSON.parse(json)}catch{throw Error('INVALID_SAVE_JSON')}
-     if(IS_ACTIVITIES&&envelope?.format==='gachabox-save'&&[[1,ECONOMY_RULESET],[2,COLLECTION_RULESET],[3,INCOME_RULESET]].some(([version,ruleset])=>envelope.version===version&&envelope.state?.ruleset===ruleset)){
+     if(IS_SERIES&&envelope?.format==='gachabox-save'&&[[1,ECONOMY_RULESET],[2,COLLECTION_RULESET],[3,INCOME_RULESET],[4,ACTIVITIES_RULESET]].some(([version,ruleset])=>envelope.version===version&&envelope.state?.ruleset===ruleset)){
+      if(raw!==null)throw Error('UPGRADE_REQUIRES_EMPTY');
+      const upgraded=upgradeToSeriesSave(json);
+      if(!confirm('Перенести копию прогресса в новую версию с несколькими сериями? Исходное сохранение останется неизменным.'))return;
+      await store.restoreEmpty(upgraded);notice('Копия прогресса перенесена.');return;
+     }
+     if(!IS_SERIES&&IS_ACTIVITIES&&envelope?.format==='gachabox-save'&&[[1,ECONOMY_RULESET],[2,COLLECTION_RULESET],[3,INCOME_RULESET]].some(([version,ruleset])=>envelope.version===version&&envelope.state?.ruleset===ruleset)){
       if(raw!==null)throw Error('UPGRADE_REQUIRES_EMPTY');
       const upgraded=upgradeToActivitiesSave(json);
       if(!confirm('Создать копию прежнего прогресса в новой версии? Исходное сохранение останется неизменным.'))return;
