@@ -6,6 +6,7 @@ import {createSessionCore} from '../blind-box/core/session.mjs';
 import * as Forest from '../game-core/forest-b.mjs';
 import {ECONOMY_B as B} from '../game-core/economy.mjs';
 import {SERIES} from '../toy-series/catalog.mjs';
+import {extraDefinitions,extraGeometry as compiledGeometry} from './content.mjs';
 
 const ok=(v,c)=>{if(!v)throw Error(c)};
 const keys=(o,k)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===k.length&&k.every(x=>Object.hasOwn(o,x));
@@ -26,7 +27,7 @@ function asset(raw){
 }
 const forestDefinition=freeze({seriesId:FOREST,catalogVersion:Forest.CATALOG_VERSION,oddsVersion:B.oddsVersion,name:SERIES.name,boxCost:B.boxCost,unlockLevel:1,
  items:Forest.TABLE.map(({id,name,rarity,weight})=>{const a=Forest.assetByCatalogId(id);return {id,name,rarity,weight,asset:{assetId:a.assetId,assetVersion:a.assetVersion,file:a.file,sha256:a.sha256,bytes:a.bytes,triangles:a.triangles}}})});
-export function createSeriesRegistry(extra=[]){
+export function createSeriesRegistry(extra=[],{geometry=[]}={}){
  ok(Array.isArray(extra)&&extra.length<=32,'SERIES_DEFINITIONS');
  const series=new Map(),types=new Map(),oddsVersions=new Set();
  for(const raw of [forestDefinition,...extra]){
@@ -51,7 +52,20 @@ export function createSeriesRegistry(extra=[]){
   series.set(raw.seriesId,freeze({definition,table,core,itemById,publicOdds,sessionPrefix,completionKey:raw.seriesId+'-completed-v'+raw.catalogVersion}));
   oddsVersions.add(raw.oddsVersion);
  }
+ const geo=new Map();
+ ok(Array.isArray(geometry)&&geometry.length<=3200,'SERIES_GEOMETRY');
+ const vec=x=>Array.isArray(x)&&x.length===3&&x.every(Number.isFinite);
+ for(const g of geometry){
+  const t=types.get(g?.catalogId);ok(t&&t.seriesId!==FOREST&&!geo.has(g.catalogId)&&g.catalogVersion===t.catalogVersion,'SERIES_GEOMETRY');
+  ok(keys(g,['catalogId','catalogVersion','assetId','assetVersion','sha256','file','sourceBounds','sourcePivot','sourceHeight','height','halfExtentsXZ','heightReserve','preview'])&&g.assetId===t.asset.assetId&&g.assetVersion===t.asset.assetVersion&&g.sha256===t.asset.sha256&&g.file===t.asset.file&&path(g.preview)&&/\.png$/i.test(g.preview),'SERIES_GEOMETRY_BINDING');
+  ok(Array.isArray(g.sourceBounds)&&g.sourceBounds.length===2&&g.sourceBounds.every(vec)&&g.sourceBounds[0].every((x,i)=>x<g.sourceBounds[1][i])&&vec(g.sourcePivot)&&Number.isFinite(g.sourceHeight)&&g.sourceHeight>0&&Number.isFinite(g.height)&&g.height>0&&g.height<=.78&&Number.isFinite(g.heightReserve)&&g.heightReserve>=1&&Array.isArray(g.halfExtentsXZ)&&g.halfExtentsXZ.length===2&&g.halfExtentsXZ.every(x=>Number.isFinite(x)&&x>0),'SERIES_GEOMETRY');
+  const [lo,hi]=g.sourceBounds,p=g.sourcePivot,h=g.sourceHeight;
+  ok(Math.abs(p[1]-lo[1])<=1e-5&&g.heightReserve*h>=hi[1]-lo[1]-1e-6&&g.halfExtentsXZ[0]*h>=Math.max(Math.abs(lo[0]-p[0]),Math.abs(hi[0]-p[0]))-1e-6&&g.halfExtentsXZ[1]*h>=Math.max(Math.abs(lo[2]-p[2]),Math.abs(hi[2]-p[2]))-1e-6,'SERIES_GEOMETRY_ENVELOPE');
+  geo.set(g.catalogId,freeze(clone(g)));
+ }
  function get(seriesId){const s=series.get(seriesId);ok(s,'UNKNOWN_SERIES');return s}
+ const extraGeometry=()=>Object.freeze([...geo.values()]);
+ const geometryFor=id=>geo.get(id)??null;
  function type(catalogId){const t=types.get(catalogId);ok(t,'UNKNOWN_SERIES_ITEM');return freeze({...t,catalogId})}
  function sessionId(s,profileId){ok(profile(profileId),'SERIES_PROFILE');const value=s.sessionPrefix+profileId;ok(value.length<=80,'SERIES_SESSION_ID');return value}
  function wrap(s,session){return {catalogVersion:s.definition.catalogVersion,oddsVersion:s.definition.oddsVersion,session}}
@@ -120,8 +134,8 @@ export function createSeriesRegistry(extra=[]){
   for(const i of copies){ok(i&&typeof i.instanceId==='string'&&!seen.has(i.instanceId),'SERIES_EXCHANGE');seen.add(i.instanceId);ok(type(i.catalogId).seriesId===t.seriesId,'CROSS_SERIES_EXCHANGE')}
   return true; // Existing reducer still verifies ownership, last copy and cost.
  }
- return Object.freeze({get,type,validateSessions,adoptForest,openSeries,transition,facts,playerView,discoveredAsset,checkExchange});
+ return Object.freeze({get,type,extraGeometry,geometryFor,validateSessions,adoptForest,openSeries,transition,facts,playerView,discoveredAsset,checkExchange});
 }
 // Default production definitions contain only the existing Forest catalog.
 // Later content releases explicitly supply admitted, balanced definitions.
-export const seriesRegistry=createSeriesRegistry();
+export const seriesRegistry=createSeriesRegistry(extraDefinitions,{geometry:compiledGeometry});

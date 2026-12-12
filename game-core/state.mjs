@@ -4,7 +4,7 @@ import {FIXTURE_RULESET,ECONOMY_RULESET,COLLECTION_RULESET,INCOME_RULESET,ACTIVI
 import * as legacyCollector from './collection.mjs';
 import {seriesRegistry} from '../game-series/registry.mjs';
 export {FIXTURE};
-import {initialRoom,validateRoom,roomTransition,roomView} from './room.mjs';
+import * as legacyRoom from './room.mjs';
 import {claimGift,incomeCredits,incomeView,localDate} from './income.mjs';
 import {activityCommand,activityCredits,activityView} from './activities.mjs';
 export const SCHEMA=1, RULESET=FIXTURE_RULESET, MAX_SAVE_BYTES=4*1024*1024, MAX_RECORDS=5000;
@@ -12,6 +12,7 @@ export const SCHEMA=1, RULESET=FIXTURE_RULESET, MAX_SAVE_BYTES=4*1024*1024, MAX_
 // deliberately keep the admitted fixture API and its exact save contract.
 function createCore(RULESET,registry=seriesRegistry){
  const multi=RULESET===SERIES_RULESET;
+ const {initialRoom,validateRoom,roomTransition,roomView}=multi?legacyRoom.createRoomLogic(registry):legacyRoom;
  const {collectorFacts,updateCollector,disposeCopies,replayCollection,collectionPlayerView}=multi?legacyCollector.createCollectionLogic(registry):legacyCollector;
  const rules=rulesFor(RULESET),playing=RULESET===ACTIVITIES_RULESET||multi,earning=RULESET===INCOME_RULESET||playing,collecting=RULESET===COLLECTION_RULESET||earning,economic=RULESET===ECONOMY_RULESET||collecting,F=economic?ForestB:ForestFixture;
  const SCHEMA=multi?5:playing?4:earning?3:collecting?2:1,saveVersion=SCHEMA;
@@ -38,7 +39,7 @@ const versionOf=id=>multi?registry.type(id).catalogVersion:F.CATALOG_VERSION;
 const allSessions=s=>multi?{[F.SERIES_ID]:{catalogVersion:F.CATALOG_VERSION,oddsVersion:rules.oddsVersion,session:s.box},...s.extraSeries}:null;
 const boxSets=s=>multi?Object.entries(allSessions(s)).map(([id,rec])=>({id,session:rec.session,core:registry.get(id).core,cost:registry.get(id).definition.boxCost})):[{id:F.SERIES_ID,session:s.box,core:F,cost:rules.boxCost}];
 // R3 remains the exact Forest geometry validator until C6C adds multi-series placement.
-const roomState=s=>multi?{...s,inventory:s.inventory.filter(i=>seriesOf(i.catalogId)===F.SERIES_ID)}:s;
+const roomState=s=>s;
 function validateUnlocks(s){
  ok(s.extraSeries&&typeof s.extraSeries==='object'&&!Array.isArray(s.extraSeries)&&!Object.hasOwn(s.extraSeries,F.SERIES_ID)&&arr(s.seriesUnlocks)&&arr(s.unlocks),'SERIES_UNLOCKS');
  registry.validateSessions(allSessions(s),s.profileId);
