@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict';
+import {BLUE,clawView,roomArt} from '../theme-blue/palette.mjs';
+const once=(s,a,b)=>{assert.equal(s.split(a).length,2,'expected exact source boundary: '+a.slice(0,90));return s.replace(a,b)};
+export const sourceLocks={
+ 'forest-box/app.mjs':'aa182085027a7a2b5c5f55930adae5d9b99d5965',
+ 'forest-box/loader.mjs':'dd25e6b11b48a5f24091797a9fa86784b95d12d7',
+ 'blind-box/visual/app-core.mjs':'18c0e2c5ed015208817cd3b323976cbeb13eaeab',
+ 'blind-box/visual/scene.mjs':'72811ea4d6ba90a5d3239453b2e47600700e01c8',
+ 'forest-claw/view.mjs':'65c4aa45c622d272b7a716efb008d65d19f73927',
+ 'room-r3/app.mjs':'c9c8b4b0761e943b6bd5f33db85d82cace437912',
+ 'room-r2/visual/art.mjs':'cffadfd8fb27e9c2d8af1ec6a61649161ad50b55'
+};
+function boxApp(s){
+ s=once(s,"import {openForestBoxStore} from './core.mjs';","import {openIntegratedBoxStore} from '../game-ui/box-binding.mjs';");
+ return once(s,"openStore:openForestBoxStore","openStore:openIntegratedBoxStore");
+}
+function boxCore(s){
+ s="import {registerScene,ready,failure,isLeaving} from '../../game-ui/lifecycle.mjs';\n"+s;
+ s=once(s,"refreshEpoch=0;","refreshEpoch=0,closed=false;");
+ s=once(s,"function status(){if(view&&scene)","function status(){if(!closed&&view&&scene)");
+ s=once(s,"if(document.hidden||busy)return;\n try{const latest","if(closed||document.hidden||busy)return;\n try{const latest");
+ s=once(s,"if(epoch===refreshEpoch&&!document.hidden&&!busy)","if(!closed&&epoch===refreshEpoch&&!document.hidden&&!busy)");
+ s=once(s,"if(!view||!scene)return;const mode","if(closed||!view||!scene)return;const mode");
+ s=once(s,"function sync(){if(!view||!scene)return;","function sync(){if(closed||!view||!scene)return;");
+ s=once(s,"if(document.hidden||busy||!id||!type)return;","if(closed||document.hidden||busy||!id||!type)return;");
+ s=once(s,"view=await store[type](id);if(type","view=await store[type](id);if(closed)return;if(type");
+ s=once(s,"catch(e){console.warn('BOX_ACTION_FAILED'","catch(e){if(closed)return;console.warn('BOX_ACTION_FAILED'");
+ s=once(s,"uiError='Не удалось сохранить действие. Попробуй ещё раз.';","uiError=e?.message==='INSUFFICIENT_FUNDS'?'Не хватает монет.':'Не удалось сохранить действие. Попробуй ещё раз.';");
+ s=once(s,"catch{}clearGesture();sync();}\n finally{busy=false;syncPanel();}","catch{}if(!closed){clearGesture();sync();}}\n finally{busy=false;if(!closed)syncPanel();}");
+ s=once(s,"В лаборатории покупка бесплатна.","Цена: 3 монетки.");
+ s=once(s,"inspect:'Взять коробочку'","inspect:'Купить · 3 монетки'");
+ s=once(s,"kind==='odds'?'Шансы серии':'Мои игрушки'","kind==='odds'?'Шансы серии':'Игрушки из коробочек'");
+ s=once(s,"store=await openStore();view=await store.getView();scene=createScene(canvas,status);sync();","store=await openStore();if(isLeaving())return;view=await store.getView();if(isLeaving())return;scene=createScene(canvas,status);registerScene({canLeave:()=>!busy,stop:()=>{closed=true;refreshEpoch++;clearInput();scene.dispose();store.close();ctx?.close().catch(()=>{})}});sync();");
+ s=once(s,"document.body.dataset.ready='true';","ready();");
+ s=once(s,"document.body.dataset.ready='error';","failure(e);");
+ return s;
+}
+function boxScene(s){
+ s=once(s,"renderer.setClearColor('#ead9ce')","renderer.setClearColor('#dceaf4')");
+ s=once(s,"frameElapsed=0;\n const picks","frameElapsed=0,disposed=false;\n const picks");
+ const i=s.indexOf(' function addShelf('),j=s.indexOf(' function cameraFit(');assert.ok(i>=0&&j>i);
+ const part=s.slice(i,j).replaceAll('palette.cream',"'#dceaf4'").replaceAll('palette.wood',"'#789bb8'").replaceAll('palette.rose',"'#bfd7ea'").replaceAll('palette.lilac',"'#f7f4ee'").replaceAll("'#e7d4da'","'#dceaf4'");
+ s=s.slice(0,i)+part+s.slice(j);
+ s=once(s,"frame=0;if(document.hidden)return;","frame=0;if(disposed||document.hidden)return;");
+ s=once(s,"if(!frame&&!document.hidden)frame=requestAnimationFrame(draw)","if(!disposed&&!frame&&!document.hidden)frame=requestAnimationFrame(draw)");
+ s=once(s,"dispose(){observer.disconnect();","dispose(){if(disposed)return;disposed=true;observer.disconnect();");
+ return s;
+}
+function roomApp(s){
+ s=once(s,"import {openRoomStore} from './core/store.mjs';","import {openRoomStore,albumView,placementVerdict,furnitureVerdict,decorVerdict} from '../game-ui/room-binding.mjs';\nimport {registerScene,ready,failure,isLeaving,goTo} from '../game-ui/lifecycle.mjs';");
+ s=once(s,"locationOf,placementVerdict,furnitureVerdict,decorVerdict,itemGeometry","locationOf,itemGeometry");
+ s=once(s,"import {albumView} from '../room/core/album.mjs';\n","");
+ s=once(s,"function status(){if(!view)return;","function status(){if(closed||!view)return;");
+ s=once(s,"function sync(){\n const a=","function sync(){\n if(closed)return;const a=");
+ s=once(s,"store.commit(command,previous.revision,previous.source?.sessionId??null)","store.commit(command,previous.revision,previous.source?.sessionId??null,state.owned.source?.revision)");
+ s=once(s,"window.addEventListener('pagehide',e=>{suspend();if(e.persisted)return;closed=true;view?.dispose();store?.close();});window.addEventListener('pageshow',e=>{if(e.persisted)refresh();});","");
+ s=once(s,"$('backup').onclick=()=>{$('backup-status').textContent='';$('backup-sheet').showModal();};$('backup-close').onclick=()=>$('backup-sheet').close();","$('backup').onclick=()=>goTo('index.html');");
+ const lines=s.split('\n'),filtered=lines.filter(l=>!["$('export-layout').onclick=","$('recover-layout').onclick=","$('import-layout').onclick="].some(k=>l.trim().startsWith(k)));assert.equal(lines.length-filtered.length,3);s=filtered.join('\n');
+ s=once(s,"store=await openRoomStore();view=createGalleryView(canvas,status);install();","store=await openRoomStore();if(isLeaving())return;view=createGalleryView(canvas,status);registerScene({canLeave:()=>!busy,stop:()=>{closed=true;epoch++;clearPresses();cancelDrag();view?.dispose();store?.close()}});install();");
+ s=once(s,"sync();document.body.dataset.ready='true';","sync();ready();");
+ s=once(s,"document.body.dataset.ready='error';","failure(e);");
+ return s;
+}
+export const transforms={
+ 'forest-box/app.mjs':boxApp,
+ 'forest-box/loader.mjs':s=>once(s,"'assets/toys/'+record.file","'assets/'+record.file"),
+ 'blind-box/visual/app-core.mjs':boxCore,
+ 'blind-box/visual/scene.mjs':boxScene,
+ 'forest-claw/view.mjs':clawView,
+ 'room-r3/app.mjs':roomApp,
+ 'room-r2/visual/art.mjs':roomArt
+};
+const routes=[['index.html','✦','Бутик'],['claw.html','✧','Автомат'],['boxes.html','▣','Коробки'],['room.html','⌂','Комната']];
+export function chrome(current){
+ return '<div class="game-chrome"><div class="game-wallet" aria-label="Игровой кошелёк"><span><i></i><b id="game-coins">—</b> монет</span><span><i class="token"></i><b id="game-tokens">—</b> жетонов</span><span><i class="toy"></i><b id="game-count">—</b> игрушек</span></div><nav id="game-nav" aria-label="Локации">'+routes.map(([path,icon,label])=>'<button type="button" disabled data-game-route="'+path+'"'+(path===current?' aria-current="page"':'')+'><span aria-hidden="true">'+icon+'</span>'+label+'</button>').join('')+'</nav><p id="game-notice" role="status" hidden></p></div>';
+}
+export function pageHTML(s,page){
+ const file=page==='claw'?'claw.html':page==='boxes'?'boxes.html':page==='room'?'room.html':'index.html';
+ if(page==='hub')return once(once(s,'<body>','<body data-game-page="hub">'),'<!-- GAME_CHROME -->',chrome(file));
+ s=once(s,'<body>','<body data-game-page="'+page+'">');
+ if(page==='claw'){
+  s=once(s,'<nav aria-label="Лаборатории"><a href="../forest-boxes/">Коробочки</a><a href="../room-blue/">Галерея</a><span id="build">T3.2</span></nav>','');
+  s=once(s,'• BLUE BOUTIQUE','• ЗАЛ АВТОМАТОВ');
+  s=once(s,'Призы <b id="wins">0</b>','В автомате <b id="wins">0</b>');
+  s=once(s,'Лабораторный режим','Загрузка…');
+  s=once(s,'<span aria-hidden="true">✦</span> Захват','<span aria-hidden="true">✦</span> Захват · 1 жетон');
+  s=once(s,'<div class="fixtures"><button data-fixture="mixed">Набор</button><button data-fixture="owl">Совёнок</button><button data-fixture="postman">Грибочек</button><button data-fixture="empty">Пусто</button></div>','<button id="refill" hidden>Пополнить автомат</button>');
+  s=once(s,'Двигай клешню и нажми «Захват». Набор сбрасывает тест; призы пока не добавляются в коллекцию.','Управляй клешней. Пойманные игрушки попадут в твою комнату.');
+  s=once(s,'href="./lab.css"','href="./claw.css"');
+  s=once(s,'src="./app.js"','src="./claw.js"');
+ }else if(page==='boxes'){
+  s=once(s,'content="#f7eee3"','content="#e7f0f7"');
+  s=once(s,'• FOREST LAB','• МАГАЗИН');
+  s=once(s,'<a href="../boxes/">Старая серия</a>','');
+  s=once(s,'Мои игрушки <b id="count">','Мои коробки <b id="count">');
+  s=once(s,'href="./style.css"','href="./box.css"');
+  s=once(s,'src="./app.js"','src="./boxes.js"');
+  s=once(s,'assets/toys/NOTICE.txt','assets/NOTICE.txt');
+ }else{
+  s=once(s,'GACHABOX · COLLECTION ROOM','GACHABOX · ЛИЧНОЕ ПРОСТРАНСТВО');
+  s=once(s,'<a href="../forest-boxes/">Коробки</a>','');
+  s=once(s,'aria-label="Сохранения"','aria-label="Бутик и сохранения"');
+  s=once(s,'href="style.css"','href="./room.css"');
+  s=once(s,'src="app.js"','src="./room.js"');
+  const start=s.indexOf('<dialog id="backup-sheet">'),end=s.indexOf('</dialog>',start);assert.ok(start>=0&&end>start);
+  s=s.slice(0,start)+'<dialog id="backup-sheet"><p>Полное сохранение доступно в бутике.</p></dialog>'+s.slice(end+9);
+ }
+ if(!s.includes('rel="manifest"'))s=once(s,'</head>','<meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"></head>');
+ s=once(s,'</head>','<link rel="stylesheet" href="./game.css"></head>');
+ return once(s,'</main>',chrome(file)+'</main>');
+}
+export function boxChrome(s){
+ const m={'#f7eee3':'#e7f0f7','#66505a':'#30485e','#fff9ef':'#fdfbf7','#efddd9':'#dceaf4','#906b7c':'#52748f','#bc7e94':'#789bb8','#614652':'#30485e','#d6b7c2':'#acc4d7','#fff7ef':'#f7f4ee','#eed7df':'#dceaf4','#e5bccb':'#bfd7ea','#937c80':'#4c647b','#d9bfb7':'#acc4d7','#ead8cb':'#dceaf4','#85586519':'#52748f19','#fff9efed':'#fdfbf7ed','#dec8bd':'#c9d6e3','#876577':'#52748f','#fffaf1':'#fdfbf7','#e6cdc4':'#c9d6e3','#8b6a6719':'#52748f19','#7a6570':'#4c647b','#edc9d2':'#dceaf4','#d29bac':'#bfd7ea','#bc8b9b':'#789bb8','#b88d9b':'#789bb8','#50343f':'#30485e','#e8d9d4':'#c9d6e3','#b98ca3':'#789bb8','#dbc3c2':'#acc4d7','#fff9f0':'#fdfbf7','#543a5060':'#30485e60','#46324366':'#30485e66','#eadbd2':'#c9d6e3','#917580':'#4c647b','#947982':'#4c647b'};
+ return s.replace(/#[0-9a-f]{8}|#[0-9a-f]{6}/gi,k=>m[k.toLowerCase()]??k);
+}
