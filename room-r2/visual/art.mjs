@@ -81,4 +81,3 @@ export function makeGallery(){
  for(const f of FURNITURE){const g=furnishings.get(f.id);g.position.set(f.x,0,f.z);g.rotation.y=f.yaw;}
  return {root,cabinet,shelfMeshes,furnishings,style,walls(camera,focus){backWall.visible=focus==='overview'||camera.z>-1.46;leftWall.visible=focus==='overview'||camera.x>-1.76;}};
 }
-}
