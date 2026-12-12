@@ -11,10 +11,11 @@ export function createRoomLogic(registry=null){
 const R3=registry?createMixedPlacement(registry).third:LegacyR3;
 const isForest=id=>GEOMETRY.items.some(x=>x.catalogId===id);
 const canPlace=id=>isForest(id)||!!registry?.geometryFor(id);
+const roomInventory=s=>registry&&Array.isArray(s.rewardClaims)?[...s.inventory,...registry.completionDecor(s.rewardClaims,s.profileId)]:s.inventory;
 function bridge(s){
  const source={sessionId:'forest-geometry-'+s.profileId,seriesId:SERIES_ID,catalogVersion:CATALOG_VERSION,revision:s.revision};
  const ids=new Map(),reverse=new Map();
- const items=s.inventory.filter(i=>!registry||canPlace(i.catalogId)).map((i,n)=>{
+ const items=roomInventory(s).filter(i=>!registry||canPlace(i.catalogId)).map((i,n)=>{
   const alias='toy:'+source.sessionId+':'+(n+1);
   ids.set(i.instanceId,alias);reverse.set(alias,i.instanceId);
   return {instanceId:alias,catalogId:i.catalogId,catalogVersion:i.catalogVersion};
@@ -42,7 +43,7 @@ function roomView(s){
  const owned={source:{...b.identity,revision:s.revision},items:b.owned.items.map(i=>({...i,instanceId:b.map(b.reverse,i.instanceId)}))};
  // Keep exact Forest album art and labels; do not pass other series to the legacy validator.
  const forestOnly={...s,inventory:s.inventory.filter(i=>isForest(i.catalogId)),layout:{...s.layout,placements:s.layout.placements.filter(p=>s.inventory.some(i=>i.instanceId===p.instanceId&&isForest(i.catalogId)))}};
- const f=bridge(forestOnly),old=labAlbum(f.owned,f.project(forestOnly.layout));
+ const f=bridge({...forestOnly,rewardClaims:[]}),old=labAlbum(f.owned,f.project(forestOnly.layout));
  const forest={...old,cards:old.cards.map(c=>({...c,copies:c.copies.map(i=>({...i,instanceId:f.map(f.reverse,i.instanceId)}))}))};
  if(!registry)return {layout:clone(s.layout),owned,album:forest};
  const placed=new Set(s.layout.placements.map(p=>p.instanceId));
@@ -56,8 +57,12 @@ function roomView(s){
   });
   series.push({seriesId,name:def.name,cards,unique:cards.filter(c=>c.discovered).length,totalTypes:cards.length,totalCopies:cards.reduce((n,c)=>n+c.copies.length,0),displayed:cards.reduce((n,c)=>n+c.copies.filter(x=>x.placed).length,0)});
  }
- const album={cards:series.flatMap(x=>x.cards),unique:series.reduce((n,x)=>n+x.unique,0),totalTypes:series.reduce((n,x)=>n+x.totalTypes,0),totalCopies:s.inventory.length,displayed:placed.size,series};
- return {layout:clone(s.layout),owned,album};
+ const rewards=registry.completionDecor(s.rewardClaims??[],s.profileId).map(i=>{
+  const g=registry.geometryFor(i.catalogId),d=registry.displayFor(i.catalogId.slice('reward-'.length));
+  return {key:i.catalogId,discovered:true,catalogId:i.catalogId,name:d.rewardName,rarity:'decor',material:'',description:'Награда за завершение коллекции',assetId:g.assetId,assetVersion:g.assetVersion,preview:g.preview,copies:[{instanceId:i.instanceId,placed:placed.has(i.instanceId),placeable:true}]};
+ });
+ const album={cards:[...series.flatMap(x=>x.cards),...rewards],unique:series.reduce((n,x)=>n+x.unique,0),totalTypes:series.reduce((n,x)=>n+x.totalTypes,0),totalCopies:s.inventory.length,displayed:placed.size,series:[...series,...(rewards.length?[{seriesId:'rewards',name:'Награды',cards:rewards,unique:rewards.length,totalTypes:rewards.length,totalCopies:rewards.length,displayed:rewards.filter(x=>x.copies[0].placed).length}]:[])]};
+ return {layout:clone(s.layout),owned,album,displayTheme:s.displayTheme,displayThemes:registry.displayChoices(s.unlocks)};
 }
 return Object.freeze({initialRoom,validateRoom,roomTransition,roomView});
 }

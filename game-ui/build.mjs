@@ -8,9 +8,9 @@ import {LOCK,ROSTER} from '../toy-series/catalog.mjs';
 import {sourceLocks,transforms,pageHTML,boxChrome} from './transform.mjs';
 import {FIXTURE_RULESET,ECONOMY_RULESET,COLLECTION_RULESET,ACTIVITIES_RULESET,SERIES_RULESET,rulesFor} from '../game-core/economy.mjs';
 const variant=process.env.GACHA_BUILD??'i2b';assert.ok(['i2b','i3','i4','i5','c6'].includes(variant),'unknown build variant');
-const series=variant==='c6',seriesFixture=process.env.GACHA_C6_FIXTURE==='1';assert.ok(!seriesFixture||series,'fixture only for C6');
+const series=variant==='c6',seriesFixture=process.env.GACHA_C6_FIXTURE==='1',assembly=process.env.GACHA_C6_ASSEMBLY==='1';assert.ok(!assembly||series&&!seriesFixture,'assembly only for C6');assert.ok(!seriesFixture||series,'fixture only for C6');
 const activities=variant==='i5'||series,collection=variant==='i4'||activities,economy=variant==='i3'||collection,ruleset=series?SERIES_RULESET:activities?ACTIVITIES_RULESET:collection?COLLECTION_RULESET:economy?ECONOMY_RULESET:FIXTURE_RULESET,rules=rulesFor(ruleset);
-const out=series?(seriesFixture?'game-c6-test-dist':'game-c6-dist'):activities?'game-i5-dist':collection?'game-i4-dist':economy?'game-i3-dist':'game-i2b-dist',head=(series?process.env.C6_HEAD:activities?process.env.I5_HEAD:collection?process.env.I4_HEAD:economy?process.env.I3_HEAD:process.env.I2B_HEAD)||'local';
+const out=series?(assembly?'game-c6-assembly-dist':seriesFixture?'game-c6-test-dist':'game-c6-dist'):activities?'game-i5-dist':collection?'game-i4-dist':economy?'game-i3-dist':'game-i2b-dist',head=(series?process.env.C6_HEAD:activities?process.env.I5_HEAD:collection?process.env.I4_HEAD:economy?process.env.I3_HEAD:process.env.I2B_HEAD)||'local';
 const pages={claw:'ca5fb20adcb229b5f3bd75de6e55fe784cb1a19b',boxes:'15264f77d4b5b4fa2ae676bd3c0795ab910c06d4',room:'1c3aca2427fdbcaeab9e29149907a61a4e69fc14'};
 const prefixes={claw:'claw-blue',boxes:'forest-boxes',room:'room-r3'};
 const git=(...args)=>execFileSync('git',args,{maxBuffer:24*1024*1024});
@@ -67,9 +67,10 @@ for(const [id,page] of [['claw','claw'],['boxes','boxes'],['room','room']])await
 for(const [path,sha] of Object.entries(sourceLocks))assert.equal(blob(await readFile(path)),sha,path+' source drift');
 const used=new Set();
 const plugin={name:'exact-admitted-scene-adapters',setup(b){
+ if(assembly)b.onResolve({filter:/content\.mjs$/},args=>args.path.endsWith('game-series/content.mjs')||(args.path==='./content.mjs'&&args.importer.endsWith('/game-series/registry.mjs'))?{path:'./content-pack.mjs',external:true}:null);
  b.onLoad({filter:/\.mjs$/},async a=>{
   const path=relative(process.cwd(),a.path).replaceAll('\\','/');
-  if(seriesFixture&&path==='game-series/content.mjs')return {contents:"export {extraDefinitions,extraGeometry} from './ui-fixture-definitions.mjs';",loader:'js',resolveDir:dirname(a.path)};
+  if(seriesFixture&&path==='game-series/content.mjs')return {contents:"export {extraDefinitions,extraGeometry} from './ui-fixture-definitions.mjs'; export const presentation=[]; export const reviewOnly=false;",loader:'js',resolveDir:dirname(a.path)};
   const fn=transforms[path];if(!fn)return;
   const bytes=await readFile(a.path);assert.equal(blob(bytes),sourceLocks[path]);used.add(path);
   return {contents:fn(bytes.toString('utf8'),{boxCost:rules.boxCost,series}),loader:'js',resolveDir:dirname(a.path)};
@@ -83,4 +84,6 @@ const bundles={};for(const file of ['hub.js','claw.js','boxes.js','room.js'])bun
 assert.ok(bundles['claw.js']<=6*1024*1024);
 for(const file of ['hub.js','boxes.js','room.js'])assert.ok(bundles[file]<=1572864,file+' boot budget');
 const result={head,stage:series?'GACHA-06-C6C':activities?'GACHA-06-I5BC':collection?'GACHA-06-I4B':economy?'GACHA-06-I3':'GACHA-06-I2B',ruleset,...(series?{saveVersion:5,fixtureOnly:seriesFixture}:activities?{saveVersion:4}:collection?{saveVersion:2}:{}),...(economy?{oddsVersion:rules.oddsVersion}:{}),acceptedArtHead:art,sourcePages:pages,assetBindings:meta.room.assetBindings,bundles};
+if(assembly)await write('content-pack.mjs','export const extraDefinitions=[],extraGeometry=[],presentation=[],reviewOnly=true;\n');
+if(assembly)result.assemblyOnly=true;
 await write('build-meta.json',JSON.stringify(result));console.log((series?'C6C_BUILD ':activities?'I5BC_BUILD ':collection?'I4B_BUILD ':economy?'I3_BUILD ':'I2B_BUILD ')+JSON.stringify(result));

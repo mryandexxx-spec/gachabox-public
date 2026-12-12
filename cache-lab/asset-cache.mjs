@@ -19,7 +19,7 @@ export function createAssetCache({assetBase,storage=createIndexedAssetStore(),fe
  const ram=new Map(),pending=new Map();let ramBytes=0,queuedBytes=0,queue=Promise.resolve(),diskState='unknown',lastStorageError=null;
  const base=new URL(assetBase);
  function key(record){
-  if(!/^[a-zA-Z0-9._-]+\.glb$/.test(record.file)||!/^[a-f0-9]{64}$/.test(record.sha256)||!Number.isSafeInteger(record.bytes)||record.bytes<1||record.bytes>memoryLimit)throw Error('ASSET_MANIFEST');
+  if(!(typeof record.file==='string'&&record.file.split('/').every(p=>/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(p)&&p!=='.'&&p!=='..')&&record.file.endsWith('.glb'))||!/^[a-f0-9]{64}$/.test(record.sha256)||!Number.isSafeInteger(record.bytes)||record.bytes<1||record.bytes>memoryLimit)throw Error('ASSET_MANIFEST');
   const url=new URL(record.file,base);url.searchParams.set('sha256',record.sha256);return url.href;
  }
  function keep(k,b){

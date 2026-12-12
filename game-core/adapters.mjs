@@ -12,12 +12,12 @@ export function createBoxAdapter(store){
 }
 export function createRoomAdapter(store){
  return Object.freeze({
-  getState:async()=>{const v=await store.getView();return {layout:v.room.layout,owned:v.room.owned,revision:v.revision,profileId:v.profileId}},
+  getState:async()=>{const v=await store.getView();return {layout:v.room.layout,owned:v.room.owned,revision:v.revision,profileId:v.profileId,...(v.room.displayTheme?{displayTheme:v.room.displayTheme,displayThemes:v.room.displayThemes}:{})}},
   commit:async(command,layoutRevision,profileId,expectedRevision)=>{
    const v=await store.getView();
    if(v.profileId!==profileId||v.revision!==expectedRevision)throw Error('STALE_REVISION');
    const n=await store.dispatch(requestFor(v,{type:'room',layoutRevision,command}));
-   return {layout:n.room.layout,owned:n.room.owned,revision:n.revision,profileId:n.profileId};
+   return {layout:n.room.layout,owned:n.room.owned,revision:n.revision,profileId:n.profileId,...(n.room.displayTheme?{displayTheme:n.room.displayTheme,displayThemes:n.room.displayThemes}:{})};
   },
   close:()=>store.close()
  });

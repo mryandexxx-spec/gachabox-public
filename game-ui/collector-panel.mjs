@@ -1,3 +1,4 @@
+import {displayForSeries} from './series-assets.mjs';
 import {ACTIVE_RULES} from './active-rules.mjs';
 const $=id=>document.getElementById(id);
 const rarity={common:'Обычная',rare:'Редкая',ultra:'Ультраредкая',secret:'Секретная'};
@@ -46,7 +47,17 @@ export function createCollectorPanel(dispatch){
    for(const s of c.series.filter(s=>s.complete&&s.seriesId!=='forest-secrets'))$('collector-achievements').append(el('span','collector-milestone earned','✓ '+(v.series.find(x=>x.seriesId===s.seriesId)?.name??'Серия')+' · собрана'));
    if(v.series.length>1)$('collector-eligibility').textContent='Открывай новые серии в магазине. Уже открытые коллекции остаются доступны.';
   }
-  $('collector-certificate').hidden=!c.certificate;
+  const certificate=$('collector-certificate');certificate.hidden=!c.certificate;
+  if(c.series){
+   const completed=c.series.filter(s=>s.complete),decorated=completed.filter(s=>displayForSeries(s.seriesId));
+   if(decorated.length){
+    certificate.hidden=false;certificate.replaceChildren(el('div','eyebrow','СЕРТИФИКАТЫ КОЛЛЕКЦИОНЕРА'));
+    for(const s of decorated){
+     const d=displayForSeries(s.seriesId),card=el('div','collection-certificate'),img=el('img');img.alt='Сертификат '+s.seriesId;img.loading='lazy';img.src='./assets/'+d.certificate.file;img.style.width='100%';
+     card.append(img,el('strong','',v.series.find(x=>x.seriesId===s.seriesId)?.name+' · собрана'),el('p','','Украшение «'+d.rewardName+'» доступно в альбоме.'));certificate.append(card);
+    }
+   }
+  }
   $('collector-duplicates').textContent='Доступно для обмена: '+c.available+' · собрано '+v.discovered.length+' из '+v.room.album.totalTypes+' видов';
   const available=new Set(c.copies.filter(i=>i.eligible).map(i=>i.instanceId));
   selected=new Set([...selected].filter(id=>available.has(id)));

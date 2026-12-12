@@ -74,7 +74,7 @@ function expectedSources(s){
  return map;
 }
 function validateState(s){
- ok(keys(s,['schema','ruleset','profileId','revision','wallet','box','inventory','layout','attempts','rewardClaims','unlocks','progress','discovered','receipts',...(economic?['oddsVersion']:[]),...(collecting?['history','disposals']:[]),...(earning?['incomeEvents']:[]),...(playing?['rounds']:[]),...(multi?['extraSeries','seriesUnlocks']:[])])&&s.schema===SCHEMA&&s.ruleset===RULESET&&profile(s.profileId)&&int(s.revision),'INVALID_STATE');
+ ok(keys(s,['schema','ruleset','profileId','revision','wallet','box','inventory','layout','attempts','rewardClaims','unlocks','progress','discovered','receipts',...(economic?['oddsVersion']:[]),...(collecting?['history','disposals']:[]),...(earning?['incomeEvents']:[]),...(playing?['rounds']:[]),...(multi?['extraSeries','seriesUnlocks','displayTheme']:[])])&&s.schema===SCHEMA&&s.ruleset===RULESET&&profile(s.profileId)&&int(s.revision),'INVALID_STATE');
  if(economic)ok(s.oddsVersion===rules.oddsVersion,'ODDS_VERSION');
  ok(keys(s.wallet,['coins','tokens'])&&int(s.wallet.coins)&&int(s.wallet.tokens),'INVALID_WALLET');
  ok(arr(s.inventory)&&arr(s.attempts)&&arr(s.receipts)&&arr(s.discovered)&&arr(s.rewardClaims),'STATE_LIMIT');
@@ -113,7 +113,7 @@ function validateState(s){
  ok(eq(s.discovered,[...discovered]),'INVALID_DISCOVERY');
  const ids=new Set();
  for(const r of s.receipts){ok(keys(r,['id','fingerprint'])&&name(r.id)&&!ids.has(r.id)&&typeof r.fingerprint==='string'&&r.fingerprint.length<=16384,'INVALID_RECEIPT');ids.add(r.id);let c;try{c=JSON.parse(r.fingerprint)}catch{fail('INVALID_RECEIPT')}ok(c&&typeof c.type==='string'&&canonical(c)===r.fingerprint,'INVALID_RECEIPT')}
- if(multi)validateUnlocks(s);
+ if(multi){validateUnlocks(s);ok(s.displayTheme==='standard'||s.unlocks.includes(s.displayTheme)&&!!registry.displayFor(s.displayTheme),'DISPLAY_THEME')}
  let creditCoins=0,creditTokens=0;
  if(collecting){
   const f=collectorFacts(history);
@@ -134,7 +134,7 @@ function newGame({profileId='game-'+globalThis.crypto.randomUUID(),draw}={}){
  if(collecting){s.history=[];s.disposals=[]}
  if(earning)s.incomeEvents=[];
  if(playing)s.rounds=[];
- if(multi){s.extraSeries={};s.seriesUnlocks=[]}
+ if(multi){s.extraSeries={};s.seriesUnlocks=[];s.displayTheme='standard'}
  s.layout=initialRoom(roomState(s));return validateState(s);
 }
 function grant(s,catalogId,provenance){
@@ -190,7 +190,10 @@ function transition(s,c,draw,id,today){
  }
  case 'room':{
   ok(keys(c,['type','layoutRevision','command'])&&c.layoutRevision===s.layout.revision,'STALE_LAYOUT');
-  s.layout=roomTransition(roomState(s),c.command);break;
+  if(multi&&c.command?.type==='display-theme'){
+   ok(keys(c.command,['type','seriesId'])&&(c.command.seriesId==='standard'||s.unlocks.includes(c.command.seriesId)&&!!registry.displayFor(c.command.seriesId)),'DISPLAY_THEME');
+   s.displayTheme=c.command.seriesId;
+  }else s.layout=roomTransition(roomState(s),c.command);break;
  }
  case 'sell':case 'exchange':{
   ok(collecting,'INVALID_COMMAND');disposeCopies(s,c,id,grant);break;
@@ -296,7 +299,7 @@ export function upgradeToSeriesSave(json,core=seriesCore){
  let envelope;try{envelope=JSON.parse(json)}catch{throw Error('INVALID_SAVE_JSON')}
  const old=activitiesCore.decodeSave(envelope?.version===4?json:upgradeToActivitiesSave(json));
  if(old.attempts.some(a=>a.status==='pending'))throw Error('ATTEMPT_ACTIVE');
- const next={...structuredClone(old),schema:5,ruleset:SERIES_RULESET,revision:old.revision+1,extraSeries:{},seriesUnlocks:[]};
+ const next={...structuredClone(old),schema:5,ruleset:SERIES_RULESET,revision:old.revision+1,extraSeries:{},seriesUnlocks:[],displayTheme:'standard'};
  if(!Number.isSafeInteger(next.revision))throw Error('REVISION_EXHAUSTED');
  return core.encodeSave(next);
 }

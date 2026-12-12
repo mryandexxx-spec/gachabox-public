@@ -7,6 +7,7 @@ export const COLLECTION_DB_NAME='gachabox-game-economy-b-collection-v2';
 export const INCOME_DB_NAME='gachabox-game-economy-b-income-v3';
 export const ACTIVITIES_DB_NAME='gachabox-game-economy-b-activities-v4';
 export const SERIES_DB_NAME='gachabox-game-economy-b-series-v5';
+export const REVIEW_DB_NAME='gachabox-game-c6d-private-review-v5';
 const seriesTestName=name=>typeof name==='string'&&/^gachabox-game-c6b-test-[a-zA-Z0-9-]{1,100}$/.test(name);
 export function rulesetForDatabase(name){
  if(name===DB_NAME||typeof name==='string'&&/^gachabox-game-i1-test-[a-zA-Z0-9-]{1,100}$/.test(name))return FIXTURE_RULESET;
@@ -14,7 +15,7 @@ export function rulesetForDatabase(name){
  if(name===COLLECTION_DB_NAME||typeof name==='string'&&/^gachabox-game-i4-test-[a-zA-Z0-9-]{1,100}$/.test(name))return COLLECTION_RULESET;
  if(name===INCOME_DB_NAME||typeof name==='string'&&/^gachabox-game-i5-test-[a-zA-Z0-9-]{1,100}$/.test(name))return INCOME_RULESET;
  if(name===ACTIVITIES_DB_NAME||typeof name==='string'&&/^gachabox-game-i5bc-test-[a-zA-Z0-9-]{1,100}$/.test(name))return ACTIVITIES_RULESET;
- if(name===SERIES_DB_NAME||seriesTestName(name))return SERIES_RULESET;
+ if(name===SERIES_DB_NAME||name===REVIEW_DB_NAME||seriesTestName(name))return SERIES_RULESET;
  throw Error('UNSAFE_DB_NAME');
 }
 const STORE='game',KEY='active',RECOVERY='recovery';
