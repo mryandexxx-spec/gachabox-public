@@ -1,0 +1,551 @@
+{
+  "schemaVersion": 1,
+  "head": "40bc09b746becb7fbc0ed9b6a5dc018d67938176",
+  "kind": "public-preview",
+  "files": {
+    "README.txt": {
+      "bytes": 524,
+      "sha256": "1627d5946caf09a31ef7c1a85087886e2ebdcada6372f1f3a6c439eff95a69f3"
+    },
+    "activities.css": {
+      "bytes": 4427,
+      "sha256": "48bf191958a08661ade7c662651e1aa3ba300aa8ef511e79019bf682bb026e7b"
+    },
+    "assets/NOTICE.txt": {
+      "bytes": 1080,
+      "sha256": "57b024ffef82588b5354578d341037b98ee6d13df61bd98a2825b636342748f8"
+    },
+    "assets/display/fan-huggy-friends/cabinet-v1.glb": {
+      "bytes": 145632,
+      "sha256": "f10110065fc04c37046c7ff82c338cf2e670d054966b1b980b00e87139776d2e"
+    },
+    "assets/display/fan-huggy-friends/certificate-background.svg": {
+      "bytes": 2170,
+      "sha256": "e1253674b9631c742d5f4fc19641455b4a7bc5ea8cc18866834bc2f98a800aad"
+    },
+    "assets/display/fan-huggy-friends/reward-v1.glb": {
+      "bytes": 120764,
+      "sha256": "8cd4264e4b50440be368dde33ac8f508d4cbbbc43a89a117470edf43d8944785"
+    },
+    "assets/display/fan-huggy-friends/reward.png": {
+      "bytes": 122109,
+      "sha256": "7f15b2a3d2c36a372713d3466af548909b5b30dff7f6ec0ee6d7dbd229e5fa83"
+    },
+    "assets/display/fan-macaron/cabinet-v1.glb": {
+      "bytes": 271928,
+      "sha256": "dd87f62f29b0cb574fb5ace7ab7271f6c862742164d8997f6b5386f384fd0e8a"
+    },
+    "assets/display/fan-macaron/certificate-background.svg": {
+      "bytes": 2048,
+      "sha256": "ea2d9d29b05aa51fbaef78d93df70db0a0cc43f8ffbaa68e24078fca629aef07"
+    },
+    "assets/display/fan-macaron/reward-v1.glb": {
+      "bytes": 45976,
+      "sha256": "46fb8e2997d6b0fc32e5e7c33e371429d8c29fa7578457dda2f6cfeb9b4e53ee"
+    },
+    "assets/display/fan-macaron/reward.png": {
+      "bytes": 113290,
+      "sha256": "ce6259b69d0a45f29d0042ed5992f23d62cd92f2a8c700f64673595d040cfefd"
+    },
+    "assets/display/fan-smiling-critters/cabinet-v1.glb": {
+      "bytes": 241112,
+      "sha256": "e99d1f72d40b95124c9ad90088f4b67e741c755704509188f85255e66cc95019"
+    },
+    "assets/display/fan-smiling-critters/certificate-background.svg": {
+      "bytes": 2839,
+      "sha256": "ac6eefc4fd6f41cb97dd5163f88d820248bd4c08ef6544566b6d87fcbcdfa9e6"
+    },
+    "assets/display/fan-smiling-critters/reward-v1.glb": {
+      "bytes": 28368,
+      "sha256": "cd83e8465deca07602d663ce5d1938c239805680aa10832da151710ded36364e"
+    },
+    "assets/display/fan-smiling-critters/reward.png": {
+      "bytes": 114306,
+      "sha256": "3f9f26a077371b89514e8a5d0df35b5886239ef0fa2efbcf25ec500e203c0690"
+    },
+    "assets/display/forest-secrets/cabinet-v1.glb": {
+      "bytes": 351160,
+      "sha256": "819fab435b6693d33bbb736a97d04c9a62f43165810a1d4b3bb2572739bb5360"
+    },
+    "assets/display/forest-secrets/certificate-background.svg": {
+      "bytes": 2891,
+      "sha256": "ee2f5c3e2892140ed33a3661871eb5d645601471d8dc1d2aebeb697b22cf50d4"
+    },
+    "assets/display/forest-secrets/reward-v1.glb": {
+      "bytes": 36748,
+      "sha256": "f5c792b35c46f2a6a61b4f22cf5203019d65d78fcda65841fe8eda571264ebc6"
+    },
+    "assets/display/forest-secrets/reward.png": {
+      "bytes": 112282,
+      "sha256": "b0bda2ca69d2283c04f3bd56e538070dcc5319cae874539eee44f82d79bcba67"
+    },
+    "assets/models/acorn-turtle/v2.glb": {
+      "bytes": 852932,
+      "sha256": "535076049fb7ebe02801c4b07f9a2ef67e843710f3ea94a5e72a03f1c1d603d5"
+    },
+    "assets/models/fan-huggy-friends/huggy-wuggy/base.glb": {
+      "bytes": 1312416,
+      "sha256": "dec1e80cd3871e31907b6ccd1d97098c8ad14a0b9062c7bb597fb159a7f50ce3"
+    },
+    "assets/models/fan-huggy-friends/huggy-wuggy/detail.glb": {
+      "bytes": 2657516,
+      "sha256": "2f6a1d41bd7a73fd4fbdbdc96043d1abba8637f4c7e2d8280902945ffea76084"
+    },
+    "assets/models/fan-huggy-friends/kissy-missy/base.glb": {
+      "bytes": 1330584,
+      "sha256": "c16a6da1a4f9c4f925b46a4cb9879ff358c65a4f832cf550b51d7da59f4171a5"
+    },
+    "assets/models/fan-huggy-friends/kissy-missy/detail.glb": {
+      "bytes": 2387672,
+      "sha256": "25e291feaaa3db1a5505dcc2f98b66287b124d113cce3c614be33789b3af4146"
+    },
+    "assets/models/fan-huggy-friends/mommy-long-legs/base.glb": {
+      "bytes": 802352,
+      "sha256": "5edfed0590896b58d7a212256112d02ed88d20d7e3768cd23d08f20e529463b0"
+    },
+    "assets/models/fan-huggy-friends/rainbow-huggy/base.glb": {
+      "bytes": 1312416,
+      "sha256": "1415b52dd550bdec37f8da3cb37ea4a587c8499fec44be30698a45a1f9e7bf71"
+    },
+    "assets/models/fan-huggy-friends/rainbow-huggy/detail.glb": {
+      "bytes": 2657516,
+      "sha256": "bcefb3a9e454e29132f582acb5fe6c0e2d1b0d62ad8ee961c1837e21781cf582"
+    },
+    "assets/models/fan-macaron/chestnut-cocoa/base.glb": {
+      "bytes": 1490256,
+      "sha256": "0634e3704be326eac2b8f6a2280bb2c1bdcc588efb8dbda20d0e1fc643b48543"
+    },
+    "assets/models/fan-macaron/chestnut-cocoa/detail.glb": {
+      "bytes": 4131340,
+      "sha256": "c64825b99f1dfcff334f832757e21d9bd6347ef3d13d1a486d66cf503b2c963b"
+    },
+    "assets/models/fan-macaron/green-grape/base.glb": {
+      "bytes": 1490256,
+      "sha256": "e72b880435a9a119156af7ac860f2041996f8265c48d4c82cdb4fa35fe85d748"
+    },
+    "assets/models/fan-macaron/green-grape/detail.glb": {
+      "bytes": 4131340,
+      "sha256": "37e69d11fdd207b24c04e92cf02f8618b0b19b3cce2b2f1f12461d52289e8dd5"
+    },
+    "assets/models/fan-macaron/lychee-berry/base.glb": {
+      "bytes": 1490256,
+      "sha256": "a368e9c94682ff65dd8b54bccdc4c95551575a8230f8540ed5da53edebb42b46"
+    },
+    "assets/models/fan-macaron/lychee-berry/detail.glb": {
+      "bytes": 4131340,
+      "sha256": "b5d2b06c63b8fc652fb526fc57d3712cb8b8ca403f4f37bf02bc416806670f99"
+    },
+    "assets/models/fan-macaron/sea-salt-coconut/base.glb": {
+      "bytes": 1490256,
+      "sha256": "b25150b43d7172fc87459f9a164d0c342a8e3cc18a40e4f786fa4a29f196d9d4"
+    },
+    "assets/models/fan-macaron/sea-salt-coconut/detail.glb": {
+      "bytes": 4131340,
+      "sha256": "f0aa8e003f59a90a7d20782a5ba1279c97e3e7d77f13e2942a4ebce6090975d6"
+    },
+    "assets/models/fan-macaron/sesame-bean/base.glb": {
+      "bytes": 1490256,
+      "sha256": "206170ccc1c73b89fb096e4f44594b3e513961632001a8948d334c8e5125f728"
+    },
+    "assets/models/fan-macaron/sesame-bean/detail.glb": {
+      "bytes": 4131340,
+      "sha256": "687c31094b99085f9cb44f9db8cb16886efbe3abbd1c6a8c790f40e337b8f284"
+    },
+    "assets/models/fan-macaron/soymilk/base.glb": {
+      "bytes": 1490256,
+      "sha256": "0eac47a06490550c94074cbf04d600c435b30acea45a559fb3640bf48fe6c6b2"
+    },
+    "assets/models/fan-macaron/soymilk/detail.glb": {
+      "bytes": 4131340,
+      "sha256": "1732ef293e32e180cd001f6e608db07c96ebb3346b9a8c598c07023c12b98091"
+    },
+    "assets/models/fan-macaron/toffee/base.glb": {
+      "bytes": 1490256,
+      "sha256": "548658de37cda3f04ae43bb6ab258efe18e78c0d9df57df4fa0fba41bdb5d7cf"
+    },
+    "assets/models/fan-macaron/toffee/detail.glb": {
+      "bytes": 4131340,
+      "sha256": "59fbcfd07d1e3c40693eb2743bd57e0088452f8a9c38704ea147c42ee27d48b2"
+    },
+    "assets/models/fan-smiling-critters/bobby-bearhug/base.glb": {
+      "bytes": 1243352,
+      "sha256": "4628275377481bed055ab7255cc0ee57272efebebcb2f4c8f6f076982dfcba67"
+    },
+    "assets/models/fan-smiling-critters/bobby-bearhug/detail.glb": {
+      "bytes": 2012444,
+      "sha256": "082811f6bd4e2da2e5bc82a03bbf267fb56e3dc60c28ea83087cdc6f2edf0b31"
+    },
+    "assets/models/fan-smiling-critters/bubba-bubbaphant/base.glb": {
+      "bytes": 1231212,
+      "sha256": "ea5a97cbeb509d8d20c5917afcfdfd6f4096a322a4eff5b1a54f3a1cac349d13"
+    },
+    "assets/models/fan-smiling-critters/bubba-bubbaphant/detail.glb": {
+      "bytes": 2000300,
+      "sha256": "55216ac22f5fc5951f8b7cb3170be42484d51721c5cce317bc672f8b0451d223"
+    },
+    "assets/models/fan-smiling-critters/catnap/base.glb": {
+      "bytes": 1151736,
+      "sha256": "27f6fc5d459e3e8a93e35b9c84965578dd4f0cb4794c178f2f9236f8786803da"
+    },
+    "assets/models/fan-smiling-critters/catnap/detail.glb": {
+      "bytes": 1920820,
+      "sha256": "9a1f9ab14168cf6ef94fe493d956c5621c4f8385431f70372a3e08bab5d35cb6"
+    },
+    "assets/models/fan-smiling-critters/craftycorn/base.glb": {
+      "bytes": 1314600,
+      "sha256": "bccf08e05c86bfca0dae38897612e9682c0632050e64cf5260a28173c00a2894"
+    },
+    "assets/models/fan-smiling-critters/craftycorn/detail.glb": {
+      "bytes": 2083688,
+      "sha256": "dc266ca1039d9307cc45bf99246b5690948248c4b1177d7cde5f60c80e240e0d"
+    },
+    "assets/models/fan-smiling-critters/dogday/base.glb": {
+      "bytes": 1194540,
+      "sha256": "7a73b6d957fa3cb2b931658ff409db0424afc011a24346c8d6a561388abe33cd"
+    },
+    "assets/models/fan-smiling-critters/dogday/detail.glb": {
+      "bytes": 1963632,
+      "sha256": "d9f36a8dadee17076d0296fe207c660352ce664c5ef1b9ac52875e5a3cd9419f"
+    },
+    "assets/models/fan-smiling-critters/hoppy-hopscotch/base.glb": {
+      "bytes": 1139048,
+      "sha256": "0311328f06914ca4c4e17a47112871deb179e62701b2e3b0281547f6c704da5b"
+    },
+    "assets/models/fan-smiling-critters/hoppy-hopscotch/detail.glb": {
+      "bytes": 1908136,
+      "sha256": "f087593b41b6d46b4b5bd9802f4f249fd43629359f083086ecfd765734aa5b53"
+    },
+    "assets/models/fan-smiling-critters/kickinchicken/base.glb": {
+      "bytes": 1120636,
+      "sha256": "e40e4b24f717349ed3583374771ca933934cfa0922b5309977d8755be6e12ca9"
+    },
+    "assets/models/fan-smiling-critters/kickinchicken/detail.glb": {
+      "bytes": 1889724,
+      "sha256": "6a52ff048974b76d5c89f68bbfc206c97c7cf004168e34c0de788ff2339e9fec"
+    },
+    "assets/models/fan-smiling-critters/pickypiggy/base.glb": {
+      "bytes": 1230288,
+      "sha256": "c23b444c69fea7765442e9f0737f359d3ff170db8df6598f4d5bbf1983638623"
+    },
+    "assets/models/fan-smiling-critters/pickypiggy/detail.glb": {
+      "bytes": 1999380,
+      "sha256": "917a9514740e87eb5fc25a095496d1db05a7761841ad21d40adb8985816e0076"
+    },
+    "assets/models/firefly/v1.glb": {
+      "bytes": 706660,
+      "sha256": "5413186cfc83dcbd33c7aadb498c07322d064678e19ece54ab27bb8d9a9dabda"
+    },
+    "assets/models/fox/v1.glb": {
+      "bytes": 788876,
+      "sha256": "e8372a22b2ae5dee8793ef6a4e5effa0c12f318853b2145b8597e218dedf97c1"
+    },
+    "assets/models/moon-deer/v2.glb": {
+      "bytes": 841944,
+      "sha256": "14931c45cf56ff2f9ccd97500ba0839d358a850ef4932b4622e24b4b82f39ace"
+    },
+    "assets/models/mushroom-postman/v2.glb": {
+      "bytes": 703212,
+      "sha256": "eff720257babd21977be71c8d36004bcb19372d38808151c0a4a32ecedb25707"
+    },
+    "assets/models/owl/v2.glb": {
+      "bytes": 516716,
+      "sha256": "60197d0da132d85fb4f45fbf327f450b63021e829aa31d112f7f19a45b3227f4"
+    },
+    "assets/packaging/fan-huggy-friends/bag-back.png": {
+      "bytes": 134832,
+      "sha256": "e9f7e76775b3fe7308d93ab50002affa1e56a0f80924b13c83726be85f0c495d"
+    },
+    "assets/packaging/fan-huggy-friends/bag-front.png": {
+      "bytes": 152357,
+      "sha256": "bea6429d62c027b5512a2665e0891f016f73aacf9b961ddd1c2c7a7b1f30a0d4"
+    },
+    "assets/packaging/fan-huggy-friends/carton-back.png": {
+      "bytes": 160832,
+      "sha256": "7794236f6d105d6906456e2933ba12fddac908a5444058902d9cea566ce22403"
+    },
+    "assets/packaging/fan-huggy-friends/carton-bottom.png": {
+      "bytes": 133930,
+      "sha256": "65c7d958950da52da1c95f44a6a55be19e8fc74066eb0e0fd52d0dd9d052f603"
+    },
+    "assets/packaging/fan-huggy-friends/carton-front.png": {
+      "bytes": 171238,
+      "sha256": "627a6c2a23f34a63d02fb7b94168d084d59b36370adc2cfa28d1b66e0a06fd24"
+    },
+    "assets/packaging/fan-huggy-friends/carton-left.png": {
+      "bytes": 158727,
+      "sha256": "6bd44dab889b9e3f9dc578d82d39d5b20f772404ea8527a85693ed191dec05c1"
+    },
+    "assets/packaging/fan-huggy-friends/carton-right.png": {
+      "bytes": 158534,
+      "sha256": "d54f51414c67a5915c53afdd0bf0c97bcaf0248df0b9c5da9ec29988a0bff006"
+    },
+    "assets/packaging/fan-huggy-friends/carton-top.png": {
+      "bytes": 139845,
+      "sha256": "bdf088434b4944dcf41ebb1defe7e231b1b703c33db10c58d98b712548e20408"
+    },
+    "assets/packaging/fan-macaron/bag-back.png": {
+      "bytes": 135178,
+      "sha256": "701c65bc45a86b3d70d6f01daedfc1e78503b7ebcda25295e6964a0db903573a"
+    },
+    "assets/packaging/fan-macaron/bag-front.png": {
+      "bytes": 151827,
+      "sha256": "c770c5024052fb777dcd1bac593df33490b510d30e1b6e6b9ac34e47d6a3c303"
+    },
+    "assets/packaging/fan-macaron/carton-back.png": {
+      "bytes": 161904,
+      "sha256": "da075202500ecef7047cc86ad8744d615a322cba72ceaeab83a87de783297a0e"
+    },
+    "assets/packaging/fan-macaron/carton-bottom.png": {
+      "bytes": 138266,
+      "sha256": "30399a1efb13ccb764bf3f06c1fbbe46d6b74d1b39a577c1d2c8ecdfd04cf6f7"
+    },
+    "assets/packaging/fan-macaron/carton-front.png": {
+      "bytes": 173808,
+      "sha256": "cefb1de641d4c880298132193b2d3726484e25ec63ec06456582b594f47be540"
+    },
+    "assets/packaging/fan-macaron/carton-left.png": {
+      "bytes": 147031,
+      "sha256": "7c0819073b120d2611f736e2f6875c11d4e84ffb99cf86a01fb8b253740bbd3b"
+    },
+    "assets/packaging/fan-macaron/carton-right.png": {
+      "bytes": 147155,
+      "sha256": "cae7ee016a15e41675654fe845d1a4169b717855d8953373b7b8ee1a9fb5c891"
+    },
+    "assets/packaging/fan-macaron/carton-top.png": {
+      "bytes": 144301,
+      "sha256": "6d102f711cd543dfd9b57f8c5ac086ddc0566193e400ba33dc6021ccc090acfc"
+    },
+    "assets/packaging/fan-smiling-critters/bag-back.png": {
+      "bytes": 134687,
+      "sha256": "4145420c5254d6115dfe51a6edf18431f4584059a0757eca4ede99fae6776b49"
+    },
+    "assets/packaging/fan-smiling-critters/bag-front.png": {
+      "bytes": 146769,
+      "sha256": "26cc259ed202edd59c05845d27ee571f17908c81cf2aaedecbff92395f2d63fe"
+    },
+    "assets/packaging/fan-smiling-critters/carton-back.png": {
+      "bytes": 162996,
+      "sha256": "547ee3ad6ff74888f8cc4feb99167a798c7c73fd7004a6ba1cd928796f7b6228"
+    },
+    "assets/packaging/fan-smiling-critters/carton-bottom.png": {
+      "bytes": 136551,
+      "sha256": "a8440a32c1ecfa1489708c2eaf6ff9242a33c721ca4ee3204408959f545f5451"
+    },
+    "assets/packaging/fan-smiling-critters/carton-front.png": {
+      "bytes": 166402,
+      "sha256": "981ad82e554a1098aed10e098f1417212dfb2786732db9ca4dedbba73d5e3973"
+    },
+    "assets/packaging/fan-smiling-critters/carton-left.png": {
+      "bytes": 137668,
+      "sha256": "d5a123997afabb7e1ae3c36adefffe5109b9892a274c8950c5d6f701e18c0f18"
+    },
+    "assets/packaging/fan-smiling-critters/carton-right.png": {
+      "bytes": 137236,
+      "sha256": "b2b0cd702968158daf5a37e1dc95c9c31ccaa2a3ea98b3ca12cf4ef11455b1bb"
+    },
+    "assets/packaging/fan-smiling-critters/carton-top.png": {
+      "bytes": 136848,
+      "sha256": "c35558f60b194baf2a3cd3c09681dc7268809b6c7ec7397040919e88d1908b33"
+    },
+    "assets/previews/acorn-turtle-v2-r2.png": {
+      "bytes": 15063,
+      "sha256": "a5aad268824d366039152c64909253a7acad4549e9e99ff1a5cba139043e1722"
+    },
+    "assets/previews/fan-huggy-friends/huggy-wuggy.png": {
+      "bytes": 297158,
+      "sha256": "9dab72169fda03316e78e990ab25a4a57a27f65a37e527b16194828667b7da05"
+    },
+    "assets/previews/fan-huggy-friends/kissy-missy.png": {
+      "bytes": 302797,
+      "sha256": "2a09b3b566710a828faebe1ce6c88983e72b9682172acf9592eebf9dce362177"
+    },
+    "assets/previews/fan-huggy-friends/mommy-long-legs.png": {
+      "bytes": 204595,
+      "sha256": "96cf5f9f69f4a002b9a81aba3d9d95dff8c731569dcc5e308b27edd0fcb8d4dc"
+    },
+    "assets/previews/fan-huggy-friends/rainbow-huggy.png": {
+      "bytes": 519869,
+      "sha256": "f971ee7e48c926b85dfaf8d836a9b08ae4f225405223e55cf4a4728a3602bc46"
+    },
+    "assets/previews/fan-macaron/chestnut-cocoa.png": {
+      "bytes": 279369,
+      "sha256": "7318c2cb16c43382d72361449f03783b5abedceb0f3c98c7d74e4984a4e212c3"
+    },
+    "assets/previews/fan-macaron/green-grape.png": {
+      "bytes": 292881,
+      "sha256": "9c0b9b7fd2367bbecb7476640502c30a07262d3dae7f5d8de212552b18e95f47"
+    },
+    "assets/previews/fan-macaron/lychee-berry.png": {
+      "bytes": 295538,
+      "sha256": "c06950037b3ef9ba64adb0b14c6e24acbf01204a4073f72b183793dd776347d9"
+    },
+    "assets/previews/fan-macaron/sea-salt-coconut.png": {
+      "bytes": 295422,
+      "sha256": "a4008fd8c049d85c227356b455eb9a4e974d143600cc9a3ba731424ed52923c9"
+    },
+    "assets/previews/fan-macaron/sesame-bean.png": {
+      "bytes": 293817,
+      "sha256": "3cd24e892687b7737370b801060e571a90f8c2b28edc68f62220bb1c44a6eb2d"
+    },
+    "assets/previews/fan-macaron/soymilk.png": {
+      "bytes": 298735,
+      "sha256": "78f70c9cc2b3c9fd01edc40dc5a1f4595eaed39a7ad345f5c7ab297e259dbb11"
+    },
+    "assets/previews/fan-macaron/toffee.png": {
+      "bytes": 292699,
+      "sha256": "5ab80d40e57e13d3a70f0f51681d2d8d04ba55622ff83b6828fccca292b5ae61"
+    },
+    "assets/previews/fan-smiling-critters/bobby-bearhug.png": {
+      "bytes": 292356,
+      "sha256": "bc533aa414aa1d4851b93635f97042245a66d5414024b3d610deff668d1a58d5"
+    },
+    "assets/previews/fan-smiling-critters/bubba-bubbaphant.png": {
+      "bytes": 314011,
+      "sha256": "0d36bed8c4c34234d7633e755a4458a3584e2a2ffb3f30fd96c1fc81d84fe030"
+    },
+    "assets/previews/fan-smiling-critters/catnap.png": {
+      "bytes": 291663,
+      "sha256": "a2b8475d0c0439e04f36248d25f7d8d113ad65b77585996f0e9a07a0dd4be05a"
+    },
+    "assets/previews/fan-smiling-critters/craftycorn.png": {
+      "bytes": 293530,
+      "sha256": "19f2f52fb095dc694c06f4abfbb1cf57456f8be0ac0ed20a7870396ce8297375"
+    },
+    "assets/previews/fan-smiling-critters/dogday.png": {
+      "bytes": 321449,
+      "sha256": "bcd1e5177562abff2157204d29be853a2b31f822eb51a7075c625aa120e12722"
+    },
+    "assets/previews/fan-smiling-critters/hoppy-hopscotch.png": {
+      "bytes": 263082,
+      "sha256": "70350a62d7495d29f62bfdd3a766bbce26db7522b34d22757656659568945f68"
+    },
+    "assets/previews/fan-smiling-critters/kickinchicken.png": {
+      "bytes": 287566,
+      "sha256": "9c13c494324b9ef00f1132aec2b057ddfbadb4e5bf9ba9389bc2bb7209abd814"
+    },
+    "assets/previews/fan-smiling-critters/pickypiggy.png": {
+      "bytes": 304272,
+      "sha256": "b70d6bc2d49fb4ffaad21a87c130b167b442931690090a9fb8cc776794e0650a"
+    },
+    "assets/previews/firefly-v1-r2.png": {
+      "bytes": 16402,
+      "sha256": "d5d0d9e447bd26dbfa8cbb6f250ad224dcc1e713e235efc8598c3dace7e7c701"
+    },
+    "assets/previews/fox-v1-r2.png": {
+      "bytes": 19498,
+      "sha256": "0cf7b18fe880d5f89e4dfb02b8df083c647a5e5140d094c37b92258a82848732"
+    },
+    "assets/previews/moon-deer-v2-r2.png": {
+      "bytes": 15691,
+      "sha256": "d7dd8fde1b77174eb8163d88ec05e732eeeabb25cb4d363bd7a7ca24ff3f3466"
+    },
+    "assets/previews/mushroom-postman-v2-r2.png": {
+      "bytes": 16260,
+      "sha256": "35b5713220d22c96a71019d7d121728c997c953d6775851d017ad1d249f39a6e"
+    },
+    "assets/previews/owl-v2-r2.png": {
+      "bytes": 17673,
+      "sha256": "e651c6c311a6714f399212d6358762c67aec73c2c98946aa8760c944ae69c50a"
+    },
+    "box.css": {
+      "bytes": 4597,
+      "sha256": "c5d2b5cd0d573450c12cfcbc799fa3f20244c18029f690b09a3ea30e7df4428d"
+    },
+    "boxes.html": {
+      "bytes": 3928,
+      "sha256": "9c24da4a15ca2b83f94c7e8d0d27eb66a316a37f8df5f7570fbacffdf6a70b21"
+    },
+    "boxes.js": {
+      "bytes": 769020,
+      "sha256": "83f6963eb189932aac68d6fa8a08ac784b1f33cff2be49910e3929e01da727c1"
+    },
+    "boxes.js.LEGAL.txt": {
+      "bytes": 188,
+      "sha256": "cc7cc7e2f53d5db0235ab2226e85fc6e91655161573b39813b41bb00e5919674"
+    },
+    "build-meta.json": {
+      "bytes": 3166,
+      "sha256": "c8db8fa55ade6ca454d57123664d0a9b29602cd2140c7c5b8921fa014214de91"
+    },
+    "claw.css": {
+      "bytes": 6144,
+      "sha256": "e4962203b4e757ac5c41f50a5852fa500816ab41b4e92227574473c570464aaa"
+    },
+    "claw.html": {
+      "bytes": 3555,
+      "sha256": "9aa2ae0453b64f156f915d9427a398ea1a249be9d5cca27fc11a4db821aceb21"
+    },
+    "claw.js": {
+      "bytes": 5111346,
+      "sha256": "5d0759493b4cb72aeb4cc88ff0c989c2eb3ba02bf2d63852e10f51a9b151c093"
+    },
+    "claw.js.LEGAL.txt": {
+      "bytes": 188,
+      "sha256": "cc7cc7e2f53d5db0235ab2226e85fc6e91655161573b39813b41bb00e5919674"
+    },
+    "collector.css": {
+      "bytes": 3622,
+      "sha256": "2262b4acf4da7a7d6bfc27615e32049231b5fbb178e148b3197662b463f09c9d"
+    },
+    "content-pack.mjs": {
+      "bytes": 35307,
+      "sha256": "151dea1aabbee1c7bad5c4116c756ecacd646b7014a24c03865e47e49aedc7f9"
+    },
+    "game.css": {
+      "bytes": 2548,
+      "sha256": "46b6dcb8e5cc2b3615b9f3b0895771268bb71dd4656ff13e97afc992124a64c5"
+    },
+    "hub.css": {
+      "bytes": 1589,
+      "sha256": "2826ebb637e3596462d1a354529e56e3bdd15626d78d88c64c04df4fb9a02738"
+    },
+    "hub.js": {
+      "bytes": 132129,
+      "sha256": "90bb5185f96cacebaf8d0b07f72309f0efad656ae36b22e9c02b82ef653ba6d6"
+    },
+    "icon.svg": {
+      "bytes": 583,
+      "sha256": "ff17cebd18f98f12fd08923616f933f729dea37f6b7df9af2addc4d7c3d151cf"
+    },
+    "index.html": {
+      "bytes": 7938,
+      "sha256": "94c97b6708bf9a27b04162fcee331041565876b08bb8ce76257e8067de92f072"
+    },
+    "licenses/ORIGINAL-ASSETS.txt": {
+      "bytes": 471,
+      "sha256": "a27eb5c991c9fce9225ae3f2fbbd62ed98e2c18b7bed0378a0bbac799f6de635"
+    },
+    "licenses/rapier-LICENSE.txt": {
+      "bytes": 11343,
+      "sha256": "4c05555705e3efde601fb1252ae48f1d63992af8a8fb8947745b7fa834e8f519"
+    },
+    "licenses/three-LICENSE.txt": {
+      "bytes": 1081,
+      "sha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc"
+    },
+    "manifest.webmanifest": {
+      "bytes": 385,
+      "sha256": "1edcc0a3e9b5362b7ae18a8492876f0723eb2b186d8f9e3080df011bb979ab6b"
+    },
+    "r1-style.css": {
+      "bytes": 5543,
+      "sha256": "c647cde402a6b0e489874d60b69981a083467f2f5c7d860dcaee71949739c399"
+    },
+    "room.css": {
+      "bytes": 1080,
+      "sha256": "433825e7e7e95ec6b0f5172ecbf71c517489f1ae7c412de6534ce8490698147a"
+    },
+    "room.html": {
+      "bytes": 8838,
+      "sha256": "7c19e888e81eb1cdafcf680f154a53db752c00d0b481e77c2e242d8682340be8"
+    },
+    "room.js": {
+      "bytes": 811969,
+      "sha256": "c99116f3188e0917acfbed43599ef9d2ba3546adb2d2cf660d821c15ecbed9ff"
+    },
+    "room.js.LEGAL.txt": {
+      "bytes": 188,
+      "sha256": "cc7cc7e2f53d5db0235ab2226e85fc6e91655161573b39813b41bb00e5919674"
+    }
+  }
+}
