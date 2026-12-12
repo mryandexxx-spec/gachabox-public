@@ -51,7 +51,7 @@ async function boot(){
  try{
   lease=await acquireLease(DB_NAME);
   if(isLeaving()){await lease.release();return}
-  store=await openGameStore();
+  store=await openGameStore({databaseName:DB_NAME});
   if(isLeaving()){store.close();await lease.release();return}
   await refresh();
   $('gift').addEventListener('click',()=>run(async()=>{
