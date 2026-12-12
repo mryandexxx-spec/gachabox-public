@@ -1,0 +1,241 @@
+{
+  "seriesId": "forest-secrets",
+  "catalogVersion": 1,
+  "acceptedArtHead": "e3a0b608f1dc58c6d40d7073a2625a1c4af3e5fb",
+  "assets": [
+    {
+      "catalogId": "forest-fox",
+      "assetId": "fox",
+      "assetVersion": 1,
+      "file": "models/fox/v1.glb",
+      "sha256": "e8372a22b2ae5dee8793ef6a4e5effa0c12f318853b2145b8597e218dedf97c1",
+      "bytes": 788876,
+      "triangles": 22336,
+      "materials": 3,
+      "source": {
+        "kind": "original",
+        "recipeId": "t1/fox",
+        "recipeVersion": 1,
+        "recipeBlob": "cd3d7522bbd77c28dbc1b097d1f4a738c2622c42",
+        "generatorBlob": "f0178852a82cdd72f5d6c1a86b0a16f704d8978a",
+        "recipeCommit": "7a5dfb92c26602560aa01c896845a226fc8632e8",
+        "rights": "Original GachaBox designs and procedural source, no external assets",
+        "externalAssets": false
+      },
+      "axes": "Y-up,+Z-front",
+      "pivot": [
+        0.17205428503060194,
+        0,
+        -0.009176609752170606
+      ],
+      "bounds": [
+        [
+          -0.5195104707598615,
+          0,
+          -0.43835321950434125
+        ],
+        [
+          0.8636190408210653,
+          1.72,
+          0.42000000000000004
+        ]
+      ],
+      "physics": null
+    },
+    {
+      "catalogId": "forest-owl",
+      "assetId": "owl",
+      "assetVersion": 2,
+      "file": "models/owl/v2.glb",
+      "sha256": "60197d0da132d85fb4f45fbf327f450b63021e829aa31d112f7f19a45b3227f4",
+      "bytes": 516716,
+      "triangles": 14396,
+      "materials": 3,
+      "source": {
+        "kind": "original",
+        "recipeId": "forest-v2/owl",
+        "recipeVersion": 2,
+        "recipeBlob": "94db88ad7bd2161f80ad8f23837c96d16006fe14",
+        "generatorBlob": "f0178852a82cdd72f5d6c1a86b0a16f704d8978a",
+        "recipeCommit": "e3a0b608f1dc58c6d40d7073a2625a1c4af3e5fb",
+        "rights": "Original GachaBox designs and procedural source, no external assets",
+        "externalAssets": false
+      },
+      "axes": "Y-up,+Z-front",
+      "pivot": [
+        0,
+        0,
+        0.033301824377200584
+      ],
+      "bounds": [
+        [
+          -0.5555031805054752,
+          0,
+          -0.3623940130213229
+        ],
+        [
+          0.5555031805054752,
+          1.59,
+          0.42899766177572407
+        ]
+      ],
+      "physics": null
+    },
+    {
+      "catalogId": "forest-mushroom-postman",
+      "assetId": "mushroom-postman",
+      "assetVersion": 2,
+      "file": "models/mushroom-postman/v2.glb",
+      "sha256": "eff720257babd21977be71c8d36004bcb19372d38808151c0a4a32ecedb25707",
+      "bytes": 703212,
+      "triangles": 19868,
+      "materials": 3,
+      "source": {
+        "kind": "original",
+        "recipeId": "forest-v2/mushroom-postman",
+        "recipeVersion": 2,
+        "recipeBlob": "94db88ad7bd2161f80ad8f23837c96d16006fe14",
+        "generatorBlob": "f0178852a82cdd72f5d6c1a86b0a16f704d8978a",
+        "recipeCommit": "e3a0b608f1dc58c6d40d7073a2625a1c4af3e5fb",
+        "rights": "Original GachaBox designs and procedural source, no external assets",
+        "externalAssets": false
+      },
+      "axes": "Y-up,+Z-front",
+      "pivot": [
+        0,
+        0,
+        -0.03537037037037036
+      ],
+      "bounds": [
+        [
+          -0.6117777777777778,
+          0,
+          -0.5143804696131746
+        ],
+        [
+          0.6117777777777778,
+          1.63,
+          0.4436397288724339
+        ]
+      ],
+      "physics": null
+    },
+    {
+      "catalogId": "forest-firefly",
+      "assetId": "firefly",
+      "assetVersion": 1,
+      "file": "models/firefly/v1.glb",
+      "sha256": "5413186cfc83dcbd33c7aadb498c07322d064678e19ece54ab27bb8d9a9dabda",
+      "bytes": 706660,
+      "triangles": 20076,
+      "materials": 4,
+      "source": {
+        "kind": "original",
+        "recipeId": "t1/firefly",
+        "recipeVersion": 1,
+        "recipeBlob": "cd3d7522bbd77c28dbc1b097d1f4a738c2622c42",
+        "generatorBlob": "f0178852a82cdd72f5d6c1a86b0a16f704d8978a",
+        "recipeCommit": "7a5dfb92c26602560aa01c896845a226fc8632e8",
+        "rights": "Original GachaBox designs and procedural source, no external assets",
+        "externalAssets": false
+      },
+      "axes": "Y-up,+Z-front",
+      "pivot": [
+        0,
+        0,
+        0.049599005852728584
+      ],
+      "bounds": [
+        [
+          -0.6030717657406679,
+          0,
+          -0.3718019882945428
+        ],
+        [
+          0.6030717657406679,
+          1.649,
+          0.471
+        ]
+      ],
+      "physics": null
+    },
+    {
+      "catalogId": "forest-acorn-turtle",
+      "assetId": "acorn-turtle",
+      "assetVersion": 2,
+      "file": "models/acorn-turtle/v2.glb",
+      "sha256": "535076049fb7ebe02801c4b07f9a2ef67e843710f3ea94a5e72a03f1c1d603d5",
+      "bytes": 852932,
+      "triangles": 24012,
+      "materials": 4,
+      "source": {
+        "kind": "original",
+        "recipeId": "forest-v2/acorn-turtle",
+        "recipeVersion": 2,
+        "recipeBlob": "94db88ad7bd2161f80ad8f23837c96d16006fe14",
+        "generatorBlob": "f0178852a82cdd72f5d6c1a86b0a16f704d8978a",
+        "recipeCommit": "e3a0b608f1dc58c6d40d7073a2625a1c4af3e5fb",
+        "rights": "Original GachaBox designs and procedural source, no external assets",
+        "externalAssets": false
+      },
+      "axes": "Y-up,+Z-front",
+      "pivot": [
+        0,
+        0,
+        0.03749999999999998
+      ],
+      "bounds": [
+        [
+          -0.56,
+          0,
+          -0.69
+        ],
+        [
+          0.56,
+          1.655798642539257,
+          0.7649999999999999
+        ]
+      ],
+      "physics": null
+    },
+    {
+      "catalogId": "forest-moon-deer",
+      "assetId": "moon-deer",
+      "assetVersion": 2,
+      "file": "models/moon-deer/v2.glb",
+      "sha256": "14931c45cf56ff2f9ccd97500ba0839d358a850ef4932b4622e24b4b82f39ace",
+      "bytes": 841944,
+      "triangles": 23688,
+      "materials": 4,
+      "source": {
+        "kind": "original",
+        "recipeId": "forest-v2/moon-deer",
+        "recipeVersion": 2,
+        "recipeBlob": "94db88ad7bd2161f80ad8f23837c96d16006fe14",
+        "generatorBlob": "f0178852a82cdd72f5d6c1a86b0a16f704d8978a",
+        "recipeCommit": "e3a0b608f1dc58c6d40d7073a2625a1c4af3e5fb",
+        "rights": "Original GachaBox designs and procedural source, no external assets",
+        "externalAssets": false
+      },
+      "axes": "Y-up,+Z-front",
+      "pivot": [
+        0,
+        0,
+        -0.008636730222890104
+      ],
+      "bounds": [
+        [
+          -0.5537021951902966,
+          0,
+          -0.473
+        ],
+        [
+          0.5537021951902966,
+          1.74,
+          0.45572653955421977
+        ]
+      ],
+      "physics": null
+    }
+  ]
+}
