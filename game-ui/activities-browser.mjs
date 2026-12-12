@@ -79,10 +79,26 @@ try{for(const [name,type] of [['chromium',chromium],['webkit',webkit]]){
   assert.match(await p.locator('#activity-resume').innerText(),/1\/12/);await p.locator('#activity-resume').tap();await progress(1,12);
   const resumed=await board();assert.deepEqual(resumed.map(c=>c.symbol),initial.map(c=>c.symbol));assert.equal(resumed[0].sorted,true);
   await p.screenshot({path:'game-i5-proof/'+name+'-sort.png'});
-  for(let i=1;i<12;i++){
-   await cell(i).tap();await bin(resumed[i].symbol).tap();
-   if(i<11)await progress(i+1,12);
+  for(let i=1;i<11;i++){
+   await cell(i).tap();await bin(resumed[i].symbol).tap();await progress(i+1,12);
   }
+  // Real IDB abort on the final rewarding move: no acknowledgement, no
+  // wallet credit and no lost progress; the same item can be retried.
+  await p.evaluate(()=>{
+   const put=IDBObjectStore.prototype.put;
+   IDBObjectStore.prototype.put=function(...args){
+    const req=put.apply(this,args);
+    if(this.name==='game'&&args[1]==='active'){
+     IDBObjectStore.prototype.put=put;
+     req.addEventListener('success',()=>this.transaction.abort(),{once:true});
+    }
+    return req;
+   };
+  });
+  await cell(11).tap();await bin(resumed[11].symbol).tap();
+  await wait(()=>document.getElementById('activity-message').textContent.includes('Действие не выполнено'));
+  await progress(11,12);assert.deepEqual(await wallet(),{coins:0,tokens:0,count:5});
+  await bin(resumed[11].symbol).tap();
   await wait(()=>!document.getElementById('activity-finish').hidden&&!document.getElementById('activity-close').disabled);
   await walletWait(10,2,5);assert.match(await p.locator('#activity-finish-text').innerText(),/10 монет/);
   await p.locator('#activity-close').tap();
@@ -114,7 +130,7 @@ try{for(const [name,type] of [['chromium',chromium],['webkit',webkit]]){
   await p.setViewportSize({width:320,height:568});assert.ok(await fit());await p.locator('#activity-start-pairs').tap();await wait(()=>document.getElementById('activity-dialog').open);
   assert.ok(await p.evaluate(()=>{const r=document.getElementById('activity-dialog').getBoundingClientRect(),g=document.getElementById('activity-grid').getBoundingClientRect();return r.top>=-1&&r.bottom<=innerHeight+1&&g.width>0&&g.height>0}));
   await p.locator('#activity-close').tap();assert.deepEqual(errors,[]);
-  console.log('I5BC_BROWSER_PASS '+JSON.stringify({name,legacyExact:true,upgrade:true,zeroWalletRecovered:true,sort:1,pairs:1,cancel:true,resume:true,gifts:true,duplicateGiftBlocked:true,wrongBin:true,hiddenCards:true,boxPurchase:true,coins:10,tokens:4,collection:6,backup:true,compact:true}));
+  console.log('I5BC_BROWSER_PASS '+JSON.stringify({name,legacyExact:true,upgrade:true,zeroWalletRecovered:true,sort:1,pairs:1,cancel:true,resume:true,gifts:true,duplicateGiftBlocked:true,wrongBin:true,finalRewardAbort:true,hiddenCards:true,boxPurchase:true,coins:10,tokens:4,collection:6,backup:true,compact:true}));
   await ctx.close();
   // Fresh profile can start directly in the boutique, without a purchase.
   const freshCtx=await browser.newContext({viewport:{width:320,height:568},hasTouch:true,isMobile:true});
