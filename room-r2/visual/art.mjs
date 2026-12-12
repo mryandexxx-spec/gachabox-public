@@ -16,7 +16,7 @@ export function makeGallery(){
  const {width:w,depth:d,height:h}=GEOMETRY.room;
  // A two-wall cutaway room, shallow platform with champagne edge.
  box(w+.08,.13,d+.08,0,-.085,0,deep,decor,.045);box(w+.04,.025,d+.04,0,-.019,0,gold,decor,.01);
- box(w,.038,d,0,-.019,0,stone,floor);
+ box(w,.038,d,0,-.024,0,stone,floor);
  // Subtle warm stone floor panels, staggered brass border.
  for(let i=0;i<6;i++)for(let j=0;j<5;j++)box(w/6-.012,.009,d/5-.012,-w/2+(i+.5)*w/6,-.0045,-d/2+(j+.5)*d/5,i%2===0?ivory:cream,floor);
  box(w,.004,.018,0,.002,1.33,gold,floor);box(.018,.004,d-.25,1.64,.002,0,gold,floor);

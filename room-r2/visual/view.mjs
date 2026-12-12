@@ -27,7 +27,7 @@ export function createGalleryView(canvas,onChange=()=>{}){
  function preset(kind,supportId){
   const aspect=Math.max(.35,camera.aspect);let target,dir,dist;
   if(kind==='inspect'){target=new T.Vector3(0,.52,0);dir=new T.Vector3(.26,.20,1);dist=Math.max(2.05,1.50/aspect);}
-  else if(kind==='floor'){target=new T.Vector3(0,0,0);dir=new T.Vector3(.04,1,.04);dist=Math.max(5.5,5.4/aspect);}
+  else if(kind==='floor'){target=new T.Vector3(0,0,0);dir=new T.Vector3(.04,1,.04);dist=Math.max(6.6,6.35/aspect);}
   else if(kind==='shelf'){const s=worldSupport(renderLayout,supportId);target=new T.Vector3(s.x,s.y+.23,s.z);dir=new T.Vector3(.12,.38,1).applyAxisAngle(new T.Vector3(0,1,0),s.yaw);dist=Math.max(1.85,2.13/aspect);}
   else if(kind==='cabinet'){const f=renderLayout.furniture.find(x=>x.id==='cabinet');target=new T.Vector3(f.x,1.12,f.z);dir=new T.Vector3(.22,.25,1).applyAxisAngle(new T.Vector3(0,1,0),f.yaw);dist=Math.max(3.65,2.65/aspect);}
   else{target=new T.Vector3(0,.99,-.10);dir=new T.Vector3(.49,.43,1);dist=Math.max(6.65,4.75/aspect);}
@@ -80,7 +80,7 @@ export function createGalleryView(canvas,onChange=()=>{}){
   const viewed=inspection&&map.get(inspection);
   if(viewed)next.set('inspection',{instanceId:inspection,catalogId:viewed.catalogId,inspect:true});
   inspectId=viewed?inspection:null;art.root.visible=!viewed;placed.visible=!viewed;inspectGroup.visible=!!viewed;
-  marker.visible=!!(picked||furnitureDraft)&&!viewed;if(marker.visible){if(furnitureDraft){const f=furnitureGeometry(furnitureDraft.id);marker.scale.set(f.width,1,f.depth);marker.position.set(furnitureDraft.x,.012,furnitureDraft.z);marker.rotation.y=furnitureDraft.yaw;marker.material.color.set(furnitureVerdict?.valid?'#77ae87':'#d16b75');}else{const f=footprint(picked.catalogId,draft),p=worldPose(renderLayout,draft);marker.scale.set(2*f.half[0],1,2*f.half[1]);marker.position.set(p.x,p.y+.008,p.z);marker.rotation.y=p.yaw;marker.material.color.set(verdict?.valid?'#77ae87':'#d16b75');}}
+  marker.visible=!!(picked||furnitureDraft)&&!viewed;if(marker.visible){if(furnitureDraft){const f=furnitureGeometry(furnitureDraft.id);marker.scale.set(f.width+.065,1,f.depth+.065);marker.position.set(furnitureDraft.x,.012,furnitureDraft.z);marker.rotation.y=furnitureDraft.yaw;marker.material.color.set(furnitureVerdict?.valid?'#77ae87':'#d16b75');}else{const f=footprint(picked.catalogId,draft),p=worldPose(renderLayout,draft);marker.scale.set(2*f.half[0],1,2*f.half[1]);marker.position.set(p.x,p.y+.008,p.z);marker.rotation.y=p.yaw;marker.material.color.set(verdict?.valid?'#77ae87':'#d16b75');}}
   desired.clear();for(const [id,spec] of next)desired.set(id,spec);
   for(const id of roots.keys())if(!desired.has(id))removeRoot(id);
   const needed=new Set([...desired.values()].map(s=>s.catalogId));
