@@ -1,0 +1,74 @@
+name: GACHA-06 I2B integrated game qualification
+on:
+  pull_request:
+    paths:
+      - 'game-ui/**'
+      - '.github/workflows/game-i2b.yml'
+permissions:
+  contents: read
+concurrency:
+  group: game-i2b-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      I2B_HEAD: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci --no-audit --no-fund
+      - name: Build exact admitted art and scene adapters
+        run: node game-ui/build.mjs
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Actual integrated acquisition, navigation, room and backup
+        run: node game-ui/browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: game-i2b-proof
+          path: game-i2b-proof/
+          retention-days: 3
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: game-i2b-preview
+          path: game-i2b-dist/
+          retention-days: 3
+  publish:
+    needs: qualify
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/gacha-06-i2b-game'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: game-i2b-preview
+          path: ${{ runner.temp }}/game-i2b-preview
+      - name: Publish only integrated game subtree
+        env:
+          I2B_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test -f .gachabox-preview
+          test -f "$RUNNER_TEMP/game-i2b-preview/index.html"
+          test -f "$RUNNER_TEMP/game-i2b-preview/licenses/ORIGINAL-ASSETS.txt"
+          node -e 'const fs=require("fs"),crypto=require("crypto"),d=process.env.RUNNER_TEMP+"/game-i2b-preview",m=require(d+"/build-meta.json");if(m.head!==process.env.I2B_HEAD||m.stage!=="GACHA-06-I2B"||m.assetBindings.length!==12||m.acceptedArtHead!=="e3a0b608f1dc58c6d40d7073a2625a1c4af3e5fb")process.exit(1);for(const a of m.assetBindings)if(crypto.createHash("sha256").update(fs.readFileSync(d+"/"+a.file)).digest("hex")!==a.sha256)process.exit(1)'
+          git rm -rf --ignore-unmatch game
+          mkdir -p game
+          cp -a "$RUNNER_TEMP/game-i2b-preview/." game/
+          git add -A -- game
+          if git diff --cached --name-only | grep -v '^game/'; then exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --cached --quiet; then git commit -m "integrated game I2B preview: $I2B_HEAD"; git push origin HEAD:gh-pages; fi
