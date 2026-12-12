@@ -86,7 +86,7 @@ async function mutate(command){
 // a canvas drag may have no compatibility click; pointerup owns activation.
 // The press's state identity prevents delayed activation after a draft/mode change.
 const presses=new WeakMap();
-const actionIdentity=()=>JSON.stringify([mode,inspection,draft,furnitureDraft,state.layout?.revision,state.owned.source?.sessionId,state.owned.source?.revision,stale,$('album-sheet').open,$('backup-sheet').open]);
+const actionIdentity=()=>JSON.stringify([mode,inspection,draft,furnitureDraft,state.layout?.revision,state.owned.source?.sessionId,state.owned.source?.revision,stale,$('album-sheet').open,$('backup-sheet').open,$('style-sheet').open]);
 function bindAction(button,action){
  const c={press:null,suppressPointerClick:false};presses.set(button,c);button.onclick=null;
  const enabled=()=>!document.hidden&&!busy&&!button.disabled&&!button.hidden&&button.isConnected&&button.getClientRects().length>0;
