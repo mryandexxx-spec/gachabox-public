@@ -6,7 +6,10 @@ import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {LOCK,ROSTER} from '../toy-series/catalog.mjs';
 import {sourceLocks,transforms,pageHTML,boxChrome} from './transform.mjs';
-const out='game-i2b-dist',head=process.env.I2B_HEAD||'local';
+import {FIXTURE_RULESET,ECONOMY_RULESET,rulesFor} from '../game-core/economy.mjs';
+const variant=process.env.GACHA_BUILD??'i2b';assert.ok(['i2b','i3'].includes(variant),'unknown build variant');
+const economy=variant==='i3',ruleset=economy?ECONOMY_RULESET:FIXTURE_RULESET,rules=rulesFor(ruleset);
+const out=economy?'game-i3-dist':'game-i2b-dist',head=(economy?process.env.I3_HEAD:process.env.I2B_HEAD)||'local';
 const pages={claw:'ca5fb20adcb229b5f3bd75de6e55fe784cb1a19b',boxes:'15264f77d4b5b4fa2ae676bd3c0795ab910c06d4',room:'1c3aca2427fdbcaeab9e29149907a61a4e69fc14'};
 const prefixes={claw:'claw-blue',boxes:'forest-boxes',room:'room-r3'};
 const git=(...args)=>execFileSync('git',args,{maxBuffer:24*1024*1024});
@@ -48,24 +51,24 @@ for(const [id,path,dest] of [
 ])await write(dest,pinned(id,path));
 await write('box.css',boxChrome(pinned('boxes','style.css').toString('utf8')));
 await cp('game-ui/game.css',join(out,'game.css'));await cp('game-ui/hub.css',join(out,'hub.css'));
-const manifest=JSON.parse(pinned('claw','manifest.webmanifest'));manifest.name='GachaBox';manifest.start_url='./';manifest.scope='./';await write('manifest.webmanifest',JSON.stringify(manifest,null,2));
-await write('index.html',pageHTML(await readFile('game-ui/index.html','utf8'),'hub'));
-for(const [id,page] of [['claw','claw'],['boxes','boxes'],['room','room']])await write(page+'.html',pageHTML(pinned(id,'index.html').toString('utf8'),page));
+const manifest=JSON.parse(pinned('claw','manifest.webmanifest'));manifest.name=economy?'GachaBox · Экономика B':'GachaBox';manifest.start_url='./';manifest.scope='./';await write('manifest.webmanifest',JSON.stringify(manifest,null,2));
+await write('index.html',pageHTML(await readFile('game-ui/index.html','utf8'),'hub',{economy}));
+for(const [id,page] of [['claw','claw'],['boxes','boxes'],['room','room']])await write(page+'.html',pageHTML(pinned(id,'index.html').toString('utf8'),page,{economy}));
 for(const [path,sha] of Object.entries(sourceLocks))assert.equal(blob(await readFile(path)),sha,path+' source drift');
 const used=new Set();
 const plugin={name:'exact-admitted-scene-adapters',setup(b){
  b.onLoad({filter:/\.mjs$/},async a=>{
   const path=relative(process.cwd(),a.path).replaceAll('\\','/'),fn=transforms[path];if(!fn)return;
   const bytes=await readFile(a.path);assert.equal(blob(bytes),sourceLocks[path]);used.add(path);
-  return {contents:fn(bytes.toString('utf8')),loader:'js',resolveDir:dirname(a.path)};
+  return {contents:fn(bytes.toString('utf8'),{boxCost:rules.boxCost}),loader:'js',resolveDir:dirname(a.path)};
  });
 }};
 for(const [entry,file] of [['game-ui/hub.mjs','hub.js'],['game-ui/claw.mjs','claw.js'],['forest-box/app.mjs','boxes.js'],['room-r3/app.mjs','room.js']]){
- await build({entryPoints:[entry],outfile:join(out,file),bundle:true,format:'esm',target:'safari17',minify:true,legalComments:'linked',plugins:[plugin]});
+ await build({entryPoints:[entry],outfile:join(out,file),bundle:true,format:'esm',target:'safari17',minify:true,legalComments:'linked',define:{__GACHA_RULESET__:JSON.stringify(ruleset)},plugins:[plugin]});
 }
 assert.deepEqual([...used].sort(),Object.keys(transforms).sort());
 const bundles={};for(const file of ['hub.js','claw.js','boxes.js','room.js'])bundles[file]=(await stat(join(out,file))).size;
 assert.ok(bundles['claw.js']<=6*1024*1024);
 for(const file of ['hub.js','boxes.js','room.js'])assert.ok(bundles[file]<=1572864,file+' boot budget');
-const result={head,stage:'GACHA-06-I2B',ruleset:'i1-fixture-v1',acceptedArtHead:art,sourcePages:pages,assetBindings:meta.room.assetBindings,bundles};
-await write('build-meta.json',JSON.stringify(result));console.log('I2B_BUILD '+JSON.stringify(result));
+const result={head,stage:economy?'GACHA-06-I3':'GACHA-06-I2B',ruleset,...(economy?{oddsVersion:rules.oddsVersion}:{}),acceptedArtHead:art,sourcePages:pages,assetBindings:meta.room.assetBindings,bundles};
+await write('build-meta.json',JSON.stringify(result));console.log((economy?'I3_BUILD ':'I2B_BUILD ')+JSON.stringify(result));

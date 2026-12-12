@@ -1,0 +1,10 @@
+// The build selects a fixed namespace. No URL parameter or save content can
+// choose another ruleset or cause an implicit migration.
+import {FIXTURE_RULESET,ECONOMY_RULESET,rulesFor} from '../game-core/economy.mjs';
+import {gameCoreForRuleset} from '../game-core/state.mjs';
+import {DB_NAME,ECONOMY_DB_NAME} from '../game-core/store.mjs';
+export const ACTIVE_RULESET=typeof __GACHA_RULESET__==='undefined'?FIXTURE_RULESET:__GACHA_RULESET__;
+export const ACTIVE_RULES=rulesFor(ACTIVE_RULESET);
+export const ACTIVE_CORE=gameCoreForRuleset(ACTIVE_RULESET);
+export const IS_ECONOMY=ACTIVE_RULESET===ECONOMY_RULESET;
+export const ACTIVE_DB=IS_ECONOMY?ECONOMY_DB_NAME:DB_NAME;

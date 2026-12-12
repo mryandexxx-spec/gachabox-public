@@ -3,7 +3,7 @@ import {createForestView} from '../forest-claw/view.mjs';
 import {createSound} from '../src/lab/sound.mjs';
 import {bindJoystick} from '../src/lab/joystick.mjs';
 import {createClawController} from '../game-runtime/claw.mjs';
-import {FIXTURE} from '../game-core/state.mjs';
+import {ACTIVE_RULES} from './active-rules.mjs';
 import {getSession,updateWallet,registerScene,ready,failure,notice,isLeaving} from './lifecycle.mjs';
 const $=id=>document.getElementById(id);
 const phases={idle:'Готов',descend:'Опускаем',grip:'Захват',ascend:'Подъём',travel:'К приёмнику',release:'Отпускаем',settle:'Падение',return:'Возвращаем'};
@@ -24,7 +24,7 @@ function hud(){
  $('wins').textContent=String(d.remaining);
  const result=s.lastResult;
  $('result').textContent=s.fault?'Открой игру заново':result?.mode==='finished'?(result.prizes?'Поймано: '+result.prizes:'Без приза'):s.earned?'Приз сохранён':d.remaining?'Выбери игрушку':'Автомат пуст';
- $('drop').disabled=!idle||s.wallet.tokens<FIXTURE.clawCost||!d.remaining;
+ $('drop').disabled=!idle||s.wallet.tokens<ACTIVE_RULES.clawCost||!d.remaining;
  $('refill').hidden=d.remaining>0;
  $('refill').disabled=!idle||d.remaining>0;
  stick?.setEnabled(idle);

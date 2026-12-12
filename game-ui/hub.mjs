@@ -1,7 +1,9 @@
 import {acquireLease} from '../game-runtime/session.mjs';
-import {openGameStore,DB_NAME} from '../game-core/store.mjs';
+import {openGameStore} from '../game-core/store.mjs';
+import {ACTIVE_DB as DB_NAME,ACTIVE_CORE,IS_ECONOMY} from './active-rules.mjs';
 import {requestFor} from '../game-core/adapters.mjs';
-import {decodeSave,encodeSave,MAX_SAVE_BYTES} from '../game-core/state.mjs';
+import {MAX_SAVE_BYTES} from '../game-core/state.mjs';
+const {decodeSave,encodeSave}=ACTIVE_CORE;
 import {registerScene,updateWallet,ready,failure,notice,isLeaving} from './lifecycle.mjs';
 const $=id=>document.getElementById(id);
 let lease,store,v=null,raw=null,broken=false,busy=false,closed=false,task=Promise.resolve(),bootTask;
@@ -14,8 +16,8 @@ function ui(){
  updateWallet(v);
  $('hub-status').textContent=broken?'Сохранение повреждено. Оно не удалено.':v?'Твой коллекционный мир':'Начни с чистого листа';
  $('hub-description').textContent=broken?'Можно сохранить повреждённую копию и восстановить проверенный файл.':v?'Выбирай любую локацию. Игрушки, монетки и обстановка сохраняются вместе.':'Открой автомат, магазин или комнату — будет создан новый профиль. Если есть резервная копия этой версии, импортируй её до начала игры.';
- $('gift').disabled=busy||!v||broken;
- $('gift').hidden=!v||broken;
+ $('gift').disabled=IS_ECONOMY||busy||!v||broken;
+ $('gift').hidden=IS_ECONOMY||!v||broken;
  $('save-export').disabled=busy||!v||broken;
  $('save-import').disabled=busy||!store;
  $('save-recovery').disabled=busy||!store;
@@ -38,7 +40,7 @@ async function refresh(){
 function run(fn){
  if(busy||closed||!store)return;
  busy=true;ui();notice('');
- task=(async()=>{try{await fn();if(!closed)await refresh()}catch(e){if(!closed)notice(({RESTORE_CONFLICT:'Этот файл относится к другому профилю или версия изменилась.',RECOVERY_PROFILE:'Копия относится к другому профилю.',UNSUPPORTED_SAVE:'Версия сохранения не поддерживается.',INVALID_SAVE_JSON:'Файл не является сохранением.'})[e?.message]||'Действие не выполнено: '+String(e?.message??e))}
+ task=(async()=>{try{await fn();if(!closed)await refresh()}catch(e){if(!closed)notice(({RESTORE_CONFLICT:'Этот файл относится к другому профилю или версия изменилась.',RECOVERY_PROFILE:'Копия относится к другому профилю.',RULESET_MISMATCH:'Это сохранение другой версии игры. Оригинальная версия не изменена.',UNSUPPORTED_SAVE:'Версия сохранения не поддерживается.',INVALID_SAVE_JSON:'Файл не является сохранением.'})[e?.message]||'Действие не выполнено: '+String(e?.message??e))}
  finally{busy=false;ui()}})();
 }
 registerScene({
@@ -49,14 +51,14 @@ async function boot(){
  try{
   lease=await acquireLease(DB_NAME);
   if(isLeaving()){await lease.release();return}
-  store=await openGameStore();
+  store=await openGameStore({databaseName:DB_NAME});
   if(isLeaving()){store.close();await lease.release();return}
   await refresh();
   $('gift').addEventListener('click',()=>run(async()=>{
-   if(!v)return;const before=v.wallet;v=await store.dispatch(requestFor(v,{type:'fixture-credit'}));
+   if(IS_ECONOMY||!v)return;const before=v.wallet;v=await store.dispatch(requestFor(v,{type:'fixture-credit'}));
    notice(before.coins===v.wallet.coins&&before.tokens===v.wallet.tokens?'Пробный подарок уже получен.':'Пробный подарок получен.');
   }));
-  $('save-export').addEventListener('click',()=>run(async()=>{download(await store.exportSave(),'gachabox-i2-save.json');notice('Файл передан браузеру для сохранения.')}))
+  $('save-export').addEventListener('click',()=>run(async()=>{download(await store.exportSave(),IS_ECONOMY?'gachabox-economy-b-save.json':'gachabox-i2-save.json');notice('Файл передан браузеру для сохранения.')}))
   $('save-raw').addEventListener('click',()=>run(async()=>{download(await store.exportRaw(),'gachabox-damaged-raw.json');notice('Повреждённая копия сохранена отдельно.')}))
   $('save-recovery').addEventListener('click',()=>run(async()=>{
    const value=await store.exportRecovery();if(value===null){notice('Предыдущей резервной копии пока нет.');return}

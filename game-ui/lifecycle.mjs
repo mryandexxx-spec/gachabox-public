@@ -1,4 +1,5 @@
 import {openGameSession} from '../game-runtime/session.mjs';
+import {ACTIVE_DB} from './active-rules.mjs';
 let sessionTask=null,hooks={},leaving=false,navBusy=false,enabled=false,stopTask=null;
 const $=id=>document.getElementById(id);
 export const isLeaving=()=>leaving;
@@ -12,7 +13,7 @@ export function notice(s=''){const e=$('game-notice');e.textContent=s;e.hidden=!
 export function registerScene(value){if(leaving)throw Error('GAME_LEAVING');hooks=value}
 export function getSession(){
  if(leaving)return Promise.reject(Error('GAME_LEAVING'));
- if(!sessionTask)sessionTask=openGameSession().then(async s=>{
+ if(!sessionTask)sessionTask=openGameSession({databaseName:ACTIVE_DB}).then(async s=>{
   if(leaving){await s.close();throw Error('GAME_LEAVING')}
   return s;
  });
