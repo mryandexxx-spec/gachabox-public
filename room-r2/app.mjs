@@ -107,7 +107,9 @@ function bindAction(button,action){
  for(const type of ['pointercancel','lostpointercapture'])button.addEventListener(type,e=>{if(c.press?.id===e.pointerId)c.cancel();});
  button.addEventListener('click',e=>{
   if(!enabled())return;
-  if(c.suppressPointerClick&&(e.detail>0||['touch','pen','mouse'].includes(e.pointerType))){e.preventDefault();return;}
+  // All bound buttons activate physical input on pointerup. Suppress the
+  // compatibility click even if a panel replacement retargeted it here.
+  if(e.detail>0||['touch','pen','mouse'].includes(e.pointerType)){e.preventDefault();return;}
   action();
  });
 }
