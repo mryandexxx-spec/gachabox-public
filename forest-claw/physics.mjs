@@ -30,10 +30,10 @@ export function fitsReceiver(bounds,t){
 const itemBounds=p=>worldBounds(p.profile,p.body.translation(),p.body.rotation());
 const inside=p=>fitsReceiver(itemBounds(p),p.body.translation());
 export class ForestRig extends ClawRig{
- constructor(fixture='mixed'){
+ constructor(fixture='mixed',{profiles=PROFILES}={}){
   if(!Object.hasOwn(fixtures,fixture))throw Error('Unknown forest fixture');
   super('empty');
-  this.forestFixture=fixture;this.captured=[];
+  this.forestFixture=fixture;this.captured=[];this.profileMap=profiles;
   // The old lab has only lower collision walls. Solid glass above them
   // contains irregular prizes, without changing jaw geometry or controls.
   for(const [id,bottom] of [['left',.4],['right',.4],['front',.32],['back',.45]]){
@@ -46,7 +46,7 @@ export class ForestRig extends ClawRig{
  }
  spawnToy(id,assetId,position,yaw=0){
   if(this.items.has(id)||!Array.isArray(position)||position.length!==3||!position.every(Number.isFinite)||!Number.isFinite(yaw))throw Error('INVALID_TOY_SPAWN');
-  const profile=profileFor(assetId),height=profile.height;
+  const profile=this.profileMap[assetId];if(!profile)throw Error('Unknown prize profile');const height=profile.height;
   const b=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(...position).setRotation({x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)}).setCcdEnabled(true).setLinearDamping(.25).setAngularDamping(.4));
   try{
    for(const hull of profile.hulls){
@@ -54,7 +54,7 @@ export class ForestRig extends ClawRig{
     if(!desc)throw Error('INVALID_CONVEX_HULL');
     this.world.createCollider(desc.setDensity(profile.density).setFriction(.72).setRestitution(.03),b);
    }
-   const item={id,assetId,catalogId:profile.catalogId,assetVersion:profile.assetVersion,profile,body:b,shape:'forest-toy',size:[height],color:'#fff',margin:profile.radiusPerHeight*height,prize:true};
+   const item={id,assetId:profile.assetId??assetId,catalogId:profile.catalogId,assetVersion:profile.assetVersion,profile,body:b,shape:'forest-toy',size:[height],color:'#fff',margin:profile.radiusPerHeight*height,prize:true};
    this.prizes.set(id,item);this.items.set(id,item);return item;
   }catch(e){this.world.removeRigidBody(b);throw e;}
  }

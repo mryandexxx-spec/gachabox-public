@@ -3,6 +3,7 @@ import * as ForestB from './forest-b.mjs';
 import {FIXTURE_RULESET,ECONOMY_RULESET,COLLECTION_RULESET,INCOME_RULESET,ACTIVITIES_RULESET,SERIES_RULESET,FIXTURE,rulesFor} from './economy.mjs';
 import * as legacyCollector from './collection.mjs';
 import {seriesRegistry} from '../game-series/registry.mjs';
+import {profileFor,eligiblePrizes} from '../game-series/claw-stock.mjs';
 export {FIXTURE};
 import * as legacyRoom from './room.mjs';
 import {claimGift,incomeCredits,incomeView,localDate} from './income.mjs';
@@ -59,12 +60,35 @@ function validateUnlocks(s){
 function validatePrize(p){
  ok(keys(p,['bodyId','catalogId','assetId','assetVersion'])&&name(p.bodyId),'INVALID_PRIZE');
  const a=asset(p.catalogId);
- ok(seriesOf(p.catalogId)===F.SERIES_ID&&['owl','mushroom-postman'].includes(a.assetId)&&p.assetId===a.assetId&&p.assetVersion===a.assetVersion,'PRIZE_BINDING');
+ ok((multi?!!profileFor(p.catalogId,registry):seriesOf(p.catalogId)===F.SERIES_ID&&['owl','mushroom-postman'].includes(a.assetId))&&p.assetId===a.assetId&&p.assetVersion===a.assetVersion,'PRIZE_BINDING');
  return p;
 }
 function validateStock(stock){
  ok(arr(stock)&&stock.length<=64,'INVALID_STOCK');const ids=new Set();
  for(const p of stock){validatePrize(p);ok(!ids.has(p.bodyId),'DUPLICATE_BODY');ids.add(p.bodyId)}
+}
+// Start receipts establish which permanent unlocks and discoveries preceded stock.
+function validateClawHistory(s){
+ const unlocked=new Set([F.SERIES_ID]),firstBox=new Map(),firstCapture=new Map(),exchange=new Map(),starts=[];
+ for(const [n,r] of s.receipts.entries()){
+  const c=JSON.parse(r.fingerprint);
+  if(c.type==='series-unlock')unlocked.add(c.seriesId);
+  if(c.type==='box'&&['skip','reveal'].includes(c.action)&&!firstBox.has(c.boxId))firstBox.set(c.boxId,n);
+  if(c.type==='capture')for(const p of c.prizes??[]){const k=c.attemptId+':'+p.bodyId;if(!firstCapture.has(k))firstCapture.set(k,n)}
+  if(c.type==='exchange')exchange.set(r.id,n);
+  if(c.type==='start')starts.push({n,command:c,unlocked:new Set(unlocked)});
+ }
+ ok(starts.length===s.attempts.length,'CLAW_START_HISTORY');
+ const first=new Map();
+ for(const i of s.history){const p=i.provenance,at=p.kind==='box'?firstBox.get(p.boxId):p.kind==='claw'?firstCapture.get(p.attemptId+':'+p.bodyId):exchange.get(p.eventId);
+  if(at!==undefined)first.set(i.catalogId,Math.min(first.get(i.catalogId)??Infinity,at))}
+ for(const [i,a] of s.attempts.entries()){
+  const start=starts[i];ok(start.command.generation===a.generation&&eq(start.command.stock,a.stock),'CLAW_START_HISTORY');
+  for(const p of a.stock){const seriesId=seriesOf(p.catalogId),row=registry.get(seriesId).itemById(p.catalogId);
+   ok(start.unlocked.has(seriesId),'PRIZE_SERIES_LOCKED');
+   if(row.rarity==='secret')ok((first.get(p.catalogId)??Infinity)<start.n,'PRIZE_SECRET_HIDDEN');
+  }
+ }
 }
 function provenanceKey(p){return p.kind==='box'?'box:'+p.boxId:p.kind==='exchange'?'exchange:'+p.eventId:'claw:'+p.attemptId+':'+p.bodyId}
 function expectedSources(s){
@@ -113,7 +137,7 @@ function validateState(s){
  ok(eq(s.discovered,[...discovered]),'INVALID_DISCOVERY');
  const ids=new Set();
  for(const r of s.receipts){ok(keys(r,['id','fingerprint'])&&name(r.id)&&!ids.has(r.id)&&typeof r.fingerprint==='string'&&r.fingerprint.length<=16384,'INVALID_RECEIPT');ids.add(r.id);let c;try{c=JSON.parse(r.fingerprint)}catch{fail('INVALID_RECEIPT')}ok(c&&typeof c.type==='string'&&canonical(c)===r.fingerprint,'INVALID_RECEIPT')}
- if(multi){validateUnlocks(s);ok(s.displayTheme==='standard'||s.unlocks.includes(s.displayTheme)&&!!registry.displayFor(s.displayTheme),'DISPLAY_THEME')}
+ if(multi){validateUnlocks(s);validateClawHistory(s);ok(s.displayTheme==='standard'||s.unlocks.includes(s.displayTheme)&&!!registry.displayFor(s.displayTheme),'DISPLAY_THEME')}
  let creditCoins=0,creditTokens=0;
  if(collecting){
   const f=collectorFacts(history);
@@ -167,6 +191,7 @@ function transition(s,c,draw,id,today){
  }
  case 'start':{
   ok(keys(c,['type','generation','stock'])&&name(c.generation),'INVALID_COMMAND');validateStock(c.stock);ok(!active(s),'ATTEMPT_ACTIVE');
+  if(multi){const allowed=new Set(eligiblePrizes(registry,s.unlocks,s.discovered));ok(c.stock.every(p=>allowed.has(p.catalogId)),'PRIZE_NOT_AVAILABLE')}
   debit(s,'tokens',rules.clawCost);
   s.attempts.push({id:attemptId(s,s.attempts.length+1),generation:c.generation,stock:clone(c.stock),captures:[],status:'pending'});break;
  }

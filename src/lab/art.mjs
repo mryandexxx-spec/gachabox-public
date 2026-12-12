@@ -61,6 +61,10 @@ const CABINET_X=1.16,CABINET_Z=1.21;
 export const cabinet=originalCabinet.map(p=>({...p,size:[p.size[0]*CABINET_X,p.size[1],p.size[2]*CABINET_Z],position:[p.position[0]*CABINET_X,p.position[1],p.position[2]*CABINET_Z]}));
 export function physicalArt(i){
  const [a,b,c]=i.size;
+ if(i.filler&&i.shape==='ball'){
+  const r=a;return [oval([r,r,r],[0,0,0],i.color),oval([r*1.003,r*.12,r*1.003],[0,0,0],'#f7f4ee'),oval([r*.32,r*.055,r*.32],[0,r*.96,0],'#d8c3a5')];
+ }
+ if(i.id==='divider'&&b>.3)return [box(i.size,[0,0,0],'#dceaf4',{alpha:.28}),box([a,.045,c],[0,b/2-.0225,0],'#d8c3a5'),box([a,.055,c],[0,-b/2+.0275,0],'#789bb8')];
  if(i.prize&&i.shape==='ball'){
   const r=a, base=i.color, face='#fff0e0', ink='#584952';
   // A capsule-shaped face, tiny sculpted ears and details inside the approximate sphere hull.

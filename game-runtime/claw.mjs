@@ -6,7 +6,7 @@ export async function createClawController(session,rig,{generation='rig-'+global
  controllers.add(session);
  let view;
  try{view=await session.getView();if(view.pending||rig.phase!=='idle')throw Error('RIG_NOT_READY')}catch(e){controllers.delete(session);throw e}
- let attempt=null,cursor=rig.diagnostics().captured.length,task=Promise.resolve(),busy=false,paused=false,disposed=false,fault=null,lastResult=null,earned=0;
+ let attempt=null,cursor=rig.diagnostics().captured.length,task=Promise.resolve(),busy=false,paused=false,disposed=false,fault=null,lastResult=null,earned=0,earnedItems=[];
  const unavailable=()=>disposed||fault||!session.active;
  function update(v){view=v;return v}
  function launch(fn,{fatal=()=>true}={}){
@@ -20,18 +20,20 @@ export async function createClawController(session,rig,{generation='rig-'+global
   const c=captureFromRig(rig,cursor,attempt);
   if(!c.prizes.length)return;
   // Stop stepping until durable receipt and inventory commit together.
+  const prior=new Set(view.discovered??[]);
   update(await session.command(c));
+  for(const p of c.prizes){const item=view.inventory.find(x=>x.provenance.kind==='claw'&&x.provenance.attemptId===attempt.id&&x.provenance.bodyId===p.bodyId);if(!item)throw Error('CAPTURE_RECEIPT_MISSING');earnedItems.push({instanceId:item.instanceId,catalogId:item.catalogId,newDiscovery:!prior.has(item.catalogId)});prior.add(item.catalogId)}
   cursor+=c.prizes.length;earned+=c.prizes.length;
  }
  async function settle(mode,confirmed=false){
   const a=attempt;
   update(await session.command({type:'settle',attemptId:a.id,generation:a.generation,mode,confirmed}));
-  lastResult={attemptId:a.id,mode,prizes:earned,charged:mode==='finished'||mode==='abandoned'||earned>0};
+  lastResult={attemptId:a.id,mode,prizes:earned,items:structuredClone(earnedItems),charged:mode==='finished'||mode==='abandoned'||earned>0};
   attempt=null;
  }
  function start(){
   if(unavailable()||paused||busy||attempt||rig.phase!=='idle')return Promise.reject(Error('CLAW_NOT_READY'));
-  lastResult=null;earned=0;
+  lastResult=null;earned=0;earnedItems=[];
   // No physics movement from this point until the reservation is acknowledged.
   return launch(async()=>{
    const stock=stockFromRig(rig),baseline=rig.diagnostics().captured.length;
@@ -78,6 +80,6 @@ export async function createClawController(session,rig,{generation='rig-'+global
   start,tick,abandon,dispose,
   setPaused(value){if(!disposed)paused=Boolean(value)},
   drain:()=>task,
-  get status(){return {generation,busy,paused,disposed,fault,active:!!attempt,phase:rig.phase,wallet:{...view.wallet},inventoryCount:view.inventory.length,earned,lastResult:lastResult&&{...lastResult}}}
+  get status(){return {generation,busy,paused,disposed,fault,active:!!attempt,phase:rig.phase,wallet:{...view.wallet},inventoryCount:view.inventory.length,earned,lastResult:lastResult&&structuredClone(lastResult)}}
  });
 }

@@ -58,7 +58,7 @@ for(const [id,path,dest] of [
  ['room','style.css','room.css']
 ])await write(dest,pinned(id,path));
 await write('box.css',boxChrome(pinned('boxes','style.css').toString('utf8')));
-await cp('game-ui/game.css',join(out,'game.css'));await cp('game-ui/hub.css',join(out,'hub.css'));
+await cp('game-ui/game.css',join(out,'game.css'));if(series)await cp('game-ui/claw-win.css',join(out,'claw-win.css'));await cp('game-ui/hub.css',join(out,'hub.css'));
 if(collection)await cp('game-ui/collector.css',join(out,'collector.css'));
 if(activities)await cp('game-ui/activities.css',join(out,'activities.css'));
 const manifest=JSON.parse(pinned('claw','manifest.webmanifest'));manifest.name=activities?'GachaBox · Игровая полка':collection?'GachaBox · Коллекционер':economy?'GachaBox · Экономика B':'GachaBox';manifest.start_url='./';manifest.scope='./';await write('manifest.webmanifest',JSON.stringify(manifest,null,2));

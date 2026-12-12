@@ -1,0 +1,43 @@
+import {chromium,webkit} from 'playwright';
+import {createServer} from 'node:http';
+import {readFile,mkdir} from 'node:fs/promises';
+import {resolve,extname,sep} from 'node:path';
+import assert from 'node:assert/strict';
+import {createSeriesRegistry} from './registry.mjs';
+import {createSeriesGameCore} from '../game-core/state.mjs';
+import {extraDefinitions,extraGeometry,presentation} from '../game-c7-input/content-pack.mjs';
+import {PROFILE,forestDraw} from './fixture.mjs';
+import {requestFor} from '../game-core/adapters.mjs';
+const R=createSeriesRegistry(extraDefinitions,{geometry:extraGeometry,presentation}),G=createSeriesGameCore(R),dbName='gachabox-game-c6d-private-review-v5';
+let s=G.newGame({profileId:PROFILE,draw:forestDraw()}),n=0;
+const apply=c=>{s=G.applyCommand(s,requestFor(s,c,'seed-'+(++n)),{draw:()=>0,today:'2026-12-12'})};
+const low=G.encodeSave(s);for(let i=0;i<4;i++){const boxId=G.playerView(s).box.shelf[i].boxId;for(const action of ['acquire','skip','leave'])apply({type:'box',action,boxId})}
+const high=G.encodeSave(s);assert.equal(s.progress.level,3);const proof=JSON.parse(await readFile('game-c7-proof/manual-win.json','utf8'));
+const root=resolve('game-c7-preview'),mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.glb':'model/gltf-binary','.png':'image/png','.svg':'image/svg+xml','.txt':'text/plain'};
+const server=createServer(async(req,res)=>{try{const path=new URL(req.url,'http://127.0.0.1').pathname,p=resolve(root,'.'+path.replace(/\/$/,'/index.html'));if(!p.startsWith(root+sep))throw Error('path');res.writeHead(200,{'Content-Type':mime[extname(p)]||'application/octet-stream','Cache-Control':'no-store'});res.end(await readFile(p))}catch{if(!res.headersSent)res.writeHead(404);res.end()}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+await mkdir('game-c7-proof',{recursive:true});
+try{for(const [name,type] of [['chromium',chromium],['webkit',webkit]]){
+ const browser=await type.launch(name==='chromium'?{headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}:{headless:true});try{
+  for(const [level,save] of [[1,low],[3,high]]){
+   const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true,isMobile:true,acceptDownloads:true});
+   const p=await ctx.newPage(),errors=[],requests=[];p.on('pageerror',e=>errors.push(String(e)));p.on('request',req=>requests.push(req.url()));
+   // Deterministic field shuffle only in test context, no production debug grant path.
+   await ctx.addInitScript(seed=>{const original=crypto.getRandomValues.bind(crypto);crypto.getRandomValues=a=>{if(a instanceof Uint32Array&&a.length===1){a[0]=seed;return a}return original(a)}},proof.seed);
+   const wait=(fn,arg,timeout=60000)=>p.waitForFunction(fn,arg,{timeout});const ready=async()=>{await wait(()=>['true','error'].includes(document.body.dataset.ready),null,120000);assert.equal(await p.locator('body').getAttribute('data-ready'),'true',await p.locator('#note').textContent())};
+   const fit=()=>p.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1&&document.documentElement.scrollWidth<=innerWidth+1&&document.getElementById('game-nav').getBoundingClientRect().bottom<=innerHeight+1);
+   await p.goto(origin+'/');await ready();p.once('dialog',d=>d.accept());await p.locator('#save-file').setInputFiles({name:'save.json',mimeType:'application/json',buffer:Buffer.from(save)});await wait(count=>Number(document.getElementById('game-count').textContent)===count,level===1?0:4);
+   await Promise.all([p.waitForURL('**/claw.html'),p.locator('[data-game-route="claw.html"]').tap()]);await ready();assert.ok(await fit());
+   let v=await p.evaluate(()=>gameClawState());assert.equal(v.physics.total,33);assert.equal(v.physics.remaining,level===1?20:24);assert.equal(v.physics.fillers,level===1?13:9);assert.equal(v.resources.templates,level===1?5:24);assert.equal(v.physics.divider,.68);assert.equal(v.popup,false);assert.ok(!requests.some(u=>u.includes('/moon-deer/')));assert.ok(!requests.some(u=>u.includes('/detail.glb')));if(level===1)assert.ok(!requests.some(u=>u.includes('/fan-')));
+   await p.screenshot({path:'game-c7-proof/'+name+'-level'+level+'.png'});
+   if(level===1){
+    const move=async(axis,target)=>{const read=()=>p.evaluate(a=>gameClawState().physics[a],axis);for(let i=0;i<25;i++){let pos=await read();if(Math.abs(target-pos)<.025)return;const key=axis==='x'?(target>pos?'ArrowRight':'ArrowLeft'):(target>pos?'ArrowDown':'ArrowUp');await p.keyboard.down(key);await p.waitForTimeout(Math.min(280,Math.max(25,Math.abs(target-pos)/.78*820)));await p.keyboard.up(key)}assert.fail('aim '+axis+' not reached')};
+    // Real manual motion and drop. The target is from physical Node proof, not a grant command.
+    await move('x',proof.x);await move('z',proof.z);await p.locator('#drop').tap();await wait(()=>gameClawState().runtime.active);await wait(()=>!gameClawState().runtime.active&&!gameClawState().runtime.busy&&gameClawState().runtime.lastResult?.mode==='finished',null,90000);
+    v=await p.evaluate(()=>gameClawState());assert.equal(v.runtime.wallet.tokens,9);assert.equal(v.runtime.inventoryCount,v.physics.captured.length);assert.equal(v.runtime.lastResult.items.length,v.physics.captured.length);
+    assert.ok(v.physics.captured.length>0,'Expected actual manual win from qualified physical seed');if(v.physics.captured.length){await wait(()=>document.getElementById('claw-win').open);assert.equal(await p.locator('#claw-win .claw-win-card').count(),v.physics.captured.length);assert.ok(await p.locator('#drop').isDisabled());await p.locator('#claw-win').screenshot({path:'game-c7-proof/'+name+'-win.png'});await p.locator('#claw-win-done').tap();await wait(()=>!document.getElementById('claw-win').open);assert.equal(await p.evaluate(()=>gameClawState().runtime.inventoryCount),v.physics.captured.length)}else assert.equal(v.popup,false);
+   }
+   assert.equal(errors.length,0,errors.join('\n'));assert.ok(requests.every(u=>u.startsWith(origin)||u.startsWith('data:')||u.startsWith('blob:')));console.log('C7_BROWSER_PASS '+JSON.stringify({name,level,templates:v.resources.templates,prizes:v.physics.remaining,fillers:v.physics.fillers,captures:v.physics.captured.length,popup:v.popup,compact:true}));await ctx.close();
+  }
+ }finally{await browser.close()}
+}}finally{await new Promise(r=>server.close(r))}

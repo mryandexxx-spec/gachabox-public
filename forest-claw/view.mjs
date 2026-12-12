@@ -3,7 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {PROFILES} from './physics.mjs';
 import {cabinet,physicalArt,BACKGROUND,CAMERA,TOP_CAMERA,cameraExtent} from '../src/lab/art.mjs';
-export async function createForestView(canvas){
+export async function createForestView(canvas,{profiles=PROFILES,loadBytes=null,packed=false}={}){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.setClearColor(BACKGROUND);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.86;
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-2,2,2,-2,.1,30);
@@ -12,8 +12,8 @@ export async function createForestView(canvas){
  scene.add(new T.HemisphereLight(0xfff3e5,0xa69ab3,.62));for(const [xyz,intensity,color] of [[[-3,5,4],2.20,0xffefd9],[[3,2,2],.48,0xe8edff],[[0,4,-3],.90,0xffe6d2]]){const light=new T.DirectionalLight(color,intensity);light.position.set(...xyz);scene.add(light);}
  const templates=new Map();
  function disposeOwned(root){const gs=new Set(),ms=new Set(),ts=new Set();root.traverse(n=>{if(n.isMesh){gs.add(n.geometry);for(const m of Array.isArray(n.material)?n.material:[n.material]){ms.add(m);for(const v of Object.values(m))if(v?.isTexture)ts.add(v);}}});ts.forEach(t=>t.dispose());ms.forEach(m=>m.dispose());gs.forEach(g=>g.dispose());}
- try{for(const [id,p] of Object.entries(PROFILES)){
-  const model=(await new GLTFLoader().loadAsync('./assets/models/'+id+'/v'+p.assetVersion+'.glb')).scene;
+ try{for(const [id,p] of Object.entries(profiles)){
+  const model=(loadBytes?await new GLTFLoader().parseAsync(await loadBytes(p),''):await new GLTFLoader().loadAsync('./assets/models/'+id+'/v'+p.assetVersion+'.glb')).scene;
   templates.set(id,model);model.updateMatrixWorld(true);const box=new T.Box3().setFromObject(model,true),center=box.getCenter(new T.Vector3()),h=box.getSize(new T.Vector3()).y;
   if(Math.abs(h-p.heightSource)>1e-5||center.toArray().some((v,i)=>Math.abs(v-p.center[i])>1e-5))throw Error('Physics/visual bounds mismatch '+id);
  }}catch(e){for(const m of templates.values())disposeOwned(m);env.dispose();renderer.dispose();throw e;}
@@ -29,8 +29,8 @@ export async function createForestView(canvas){
  const decor=new T.Group();for(const p of cabinet)decor.add(mesh(p));scene.add(decor);
  const cable=mesh({kind:'tube',size:[.019,1,.019],position:[0,0,0],color:'#6e5d60'});scene.add(cable);
  const carriage=mesh({kind:'box',size:[.27,.09,2.42],position:[0,2.30,0],color:'#c6a67d'});scene.add(carriage);
- const aim=new T.Mesh(new T.RingGeometry(.27,.29,40),new T.MeshBasicMaterial({color:0x9a6f9e,transparent:true,opacity:.85,side:T.DoubleSide,depthWrite:false}));aim.rotation.x=-Math.PI/2;aim.position.y=.044;scene.add(aim);
- function make(i){const group=new T.Group();if(i.assetId){const p=PROFILES[i.assetId],template=templates.get(i.assetId);if(!p||!template)throw Error('Unknown visual prize');const model=template.clone(true);model.position.sub(new T.Vector3(...p.center));const scale=new T.Group();scale.scale.setScalar(p.height/p.heightSource);scale.add(model);group.add(scale);group.userData.assetId=i.assetId;group.userData.sharedToy=true;}else for(const p of physicalArt(i))group.add(mesh(p));scene.add(group);meshes.set(i.id,group);return group;}
+ const aim=new T.Mesh(new T.RingGeometry(.27,.29,40),new T.MeshBasicMaterial({color:0x9a6f9e,transparent:true,opacity:.85,side:T.DoubleSide,depthWrite:false}));aim.rotation.x=-Math.PI/2;aim.position.y=packed?1.12:.044;scene.add(aim);
+ function make(i){const group=new T.Group();if(i.assetId){const key=packed?i.catalogId:i.assetId,p=profiles[key],template=templates.get(key);if(!p||!template)throw Error('Unknown visual prize');const model=template.clone(true);model.position.sub(new T.Vector3(...p.center));const scale=new T.Group();scale.scale.setScalar(p.height/p.heightSource);scale.add(model);group.add(scale);group.userData.assetId=i.assetId;group.userData.sharedToy=true;}else for(const p of physicalArt(i))group.add(mesh(p));scene.add(group);meshes.set(i.id,group);return group;}
  function resize(){const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),aspect=w/h,e=cameraExtent(aspect);renderer.setSize(w,h,false);camera.left=-e*aspect;camera.right=e*aspect;camera.top=e;camera.bottom=-e;camera.updateProjectionMatrix();}
  function remove(m){scene.remove(m);if(!m.userData.sharedToy)disposeOwned(m);}
  resize();

@@ -7,7 +7,7 @@ export const sourceLocks={
  'forest-box/loader.mjs':'dd25e6b11b48a5f24091797a9fa86784b95d12d7',
  'blind-box/visual/app-core.mjs':'18c0e2c5ed015208817cd3b323976cbeb13eaeab',
  'blind-box/visual/scene.mjs':'72811ea4d6ba90a5d3239453b2e47600700e01c8',
- 'forest-claw/view.mjs':'65c4aa45c622d272b7a716efb008d65d19f73927',
+ 'forest-claw/view.mjs':'0a14ea9ed5e5a85a335a52cfd31cb0a9bf197fc0',
  'room-r3/app.mjs':'c9c8b4b0761e943b6bd5f33db85d82cace437912',
  'room-r3/visual/view.mjs':'3ffd2a28ba9ab5e354862ff74ba1af42113d3746',
  'room-r2/visual/art.mjs':'cffadfd8fb27e9c2d8af1ec6a61649161ad50b55'
@@ -109,6 +109,8 @@ export function pageHTML(s,page,{economy=false,collection=false,activities=false
   s=once(s,'Двигай клешню и нажми «Захват». Набор сбрасывает тест; призы пока не добавляются в коллекцию.','Управляй клешней. Пойманные игрушки попадут в твою комнату.');
   s=once(s,'href="./lab.css"','href="./claw.css"');
   s=once(s,'src="./app.js"','src="./claw.js"');
+  if(series){s=once(s,'<h1>Лесные секреты</h1>','<h1>Игрушечный автомат</h1>');s=once(s,'ЛЕСНЫЕ СЕКРЕТЫ <span>','ВСЕ ОТКРЫТЫЕ СЕРИИ <span>');s=once(s,'В автомате <b id="wins">0</b>','Призы / предметы <b id="wins">0</b>');s=once(s,'Управляй клешней. Пойманные игрушки попадут в твою комнату.','Игрушки — в коллекцию, цветные шарики — пустышки. Пополняй автомат, когда захочешь.');s=once(s,'</head>','<link rel="stylesheet" href="./claw-win.css"></head>')}
+
  }else if(page==='boxes'){
   s=once(s,'content="#f7eee3"','content="#e7f0f7"');
   s=once(s,'• FOREST LAB','• МАГАЗИН');

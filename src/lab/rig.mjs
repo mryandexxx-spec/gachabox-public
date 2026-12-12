@@ -51,7 +51,7 @@ const fixtures={
 export class ClawRig{
  constructor(fixture='center'){
   if(!Object.hasOwn(fixtures,fixture))throw Error('unknown fixture');
-  this.fixture=fixture;this.world=new RAPIER.World({x:0,y:-9.81,z:0});this.world.timestep=DT;
+  this.fixture=fixture;this.lowY=LOW_Y;this.world=new RAPIER.World({x:0,y:-9.81,z:0});this.world.timestep=DT;
   this.world.numSolverIterations=8;
   this.items=new Map();this.prizes=new Map();this.attempts=0;this.wins=0;this.lastWin=0;this.phase='idle';this.elapsed=0;this.x=fixture==='mixed'?MIXED_HOME.x:CENTER.x;this.z=fixture==='mixed'?MIXED_HOME.z:CENTER.z;this.y=HOME_Y;this.radius=OPEN;this.aim={x:this.x,z:this.z};this.eligible=new Set();this.lifts={};this.peak={};this.disposed=false;
   this.fixed('floor',[3.56,.12,2.62],[0,-.06,0],'#dfc4ae');
@@ -135,9 +135,9 @@ export class ClawRig{
   if(this.phase==='idle')this.move(dx,dz);
   else{
    const phase=this.phase,d=durations[phase];this.elapsed+=DT;const t=this.elapsed+1e-8>=d?1:clamp(this.elapsed/d,0,1);
-   if(phase==='descend')this.y=lerp(HOME_Y,LOW_Y,t);
+   if(phase==='descend')this.y=lerp(HOME_Y,this.lowY,t);
    if(phase==='grip')this.radius=lerp(OPEN,CLOSED,t);
-   if(phase==='ascend')this.y=lerp(LOW_Y,HOME_Y,t);
+   if(phase==='ascend')this.y=lerp(this.lowY,HOME_Y,t);
    if(phase==='travel'){this.x=lerp(this.aim.x,RECEIVE_X,t);this.z=lerp(this.aim.z,0,t);}
    if(phase==='release')this.radius=lerp(CLOSED,OPEN,t);
    if(phase==='return'){this.radius=OPEN;this.x=lerp(RECEIVE_X,this.aim.x,t);this.z=lerp(0,this.aim.z,t);}
