@@ -147,7 +147,7 @@ export function createBoxScene(canvas,onStatus=()=>{}){
  }
  function pick(clientX,clientY){if(mode!=='shelf')return null;const r=canvas.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera(new T.Vector2((clientX-r.left)/r.width*2-1,-((clientY-r.top)/r.height)*2+1),camera);const hit=ray.intersectObjects(picks,true)[0];if(!hit)return null;let n=hit.object;while(n&&!Object.hasOwn(n.userData,'slot'))n=n.parent;return n?.userData.slot??null;}
  function slotPoints(){return picks.map(p=>{const v=new T.Vector3(0,.52,0);p.localToWorld(v);v.project(camera);const r=canvas.getBoundingClientRect();return {slot:p.userData.slot,x:r.left+(v.x+1)*r.width/2,y:r.top+(1-v.y)*r.height/2};});}
- function setProgress(p){progress=p;animation=null;configure();invalidate();}
+ function setProgress(p){if(!['sealed','carton-open','bag-open'].includes(mode))return;progress=p;animation=null;configure();invalidate();}
  function rotate(dx){angle+=dx*.009;if(turntable)turntable.rotation.y=angle;invalidate();}
  function setZoom(v){zoom=clamp(v,.8,1.5);cameraFit();invalidate();}
  function retry(id){if(mode==='revealed'&&!loading&&!model)showToy(id,false);}

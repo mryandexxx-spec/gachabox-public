@@ -14,10 +14,51 @@ function play(kind){
 }
 const active=()=>view?.active;
 function currentMode(){return active()?.stage??(selected?'inspect':'shelf');}
-function clearGesture(){pointer=null;touch2=null;scene?.setProgress(0);$('fill').style.width='0%';}
+function releaseCanvas(id){if(id!=null&&canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);}
+function clearGesture(){
+ const ids=[pointer?.id,touch2?.id],was=pointer?.mode??currentMode();pointer=null;touch2=null;
+ for(const id of ids)releaseCanvas(id);
+ if(Object.hasOwn(phaseCommand,was))scene?.setProgress(0);
+ $('fill').style.width='0%';
+}
 function selectSlot(i){if(busy||active()||!view?.shelf[i])return;selected=view.shelf[i];zoom=1;sync();}
 function status(){if(view&&scene)syncPanel();}
-function control(button,text,action,hidden=false){button.hidden=hidden;button.textContent=text;button.disabled=busy;button.onclick=action;}
+// A direct touch/pen tap is handled on pointerup, independent of the browser's
+// compatibility click suppression after a canvas drag. Keyboard/mouse and
+// assistive activation retain native click. Deduplicate the compatibility click.
+const controls=new WeakMap();
+function control(button,text,action,hidden=false){
+ let c=controls.get(button);
+ if(!c){
+  c={action:null,press:null,suppressUntil:0};controls.set(button,c);
+  button.addEventListener('pointerdown',e=>{
+   if(button.disabled||button.hidden||!['touch','pen'].includes(e.pointerType)||e.button!==0||c.press)return;
+   e.preventDefault();c.press={id:e.pointerId,x:e.clientX,y:e.clientY,action:c.action};
+   button.setPointerCapture(e.pointerId);
+  });
+  const cancel=e=>{
+   if(c.press?.id!==e.pointerId)return;
+   c.press=null;if(button.hasPointerCapture(e.pointerId))button.releasePointerCapture(e.pointerId);
+  };
+  button.addEventListener('pointerup',e=>{
+   if(c.press?.id!==e.pointerId)return;
+   const p=c.press;cancel(e);e.preventDefault();c.suppressUntil=performance.now()+700;
+   const r=button.getBoundingClientRect();
+   if(!button.disabled&&!button.hidden&&p.action===c.action&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<=18&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)c.action?.();
+  });
+  for(const name of ['pointercancel','lostpointercapture'])button.addEventListener(name,cancel);
+  button.addEventListener('click',e=>{
+   if(button.disabled||button.hidden)return;
+   if(performance.now()<c.suppressUntil&&(e.detail>0||['touch','pen'].includes(e.pointerType))){e.preventDefault();return;}
+   c.action?.();
+  });
+ }
+ // Keep the action stable while the same phase is re-rendered. A press that
+ // outlives a state change must never execute the next phase's action.
+ const key=currentMode()+'|'+(active()?.boxId??selected?.boxId??'')+'|'+text;
+ if(c.key!==key){c.key=key;c.action=action;}
+ button.hidden=hidden;button.textContent=text;button.disabled=busy;
+}
 function syncPanel(){
  if(!view||!scene)return;const mode=currentMode(),a=active(),vis=scene.inspect();
  $('count').textContent=view.collection.length;$('phase').textContent=({shelf:'Бутик',inspect:'Выбор',sealed:'Картон', 'carton-open':'Пакетик','bag-open':'Сюрприз',revealed:'Коллекция'})[mode];
@@ -38,9 +79,9 @@ function sync(){if(!view||!scene)return;if(active())selected=null;else if(select
  const mode=currentMode(),id=active()?.boxId??selected?.boxId??'';
  scene.setMode(mode,view.shelf,id,active()?.stage==='revealed'?active().toy.catalogId:null);syncPanel();}
 async function act(type,id=active()?.boxId??selected?.boxId){
- if(busy||!id||!type)return;busy=true;uiError='';play(type==='skip'?'reveal':type);syncPanel();
- try{view=await store[type](id);if(type==='leave'||type==='acquire'||type==='resume'){selected=null;zoom=1;}clearGesture();sync();}
- catch(e){uiError='Не удалось сохранить действие. Попробуй ещё раз.';try{view=await store.getView();}catch{}clearGesture();sync();}
+ if(busy||!id||!type)return;busy=true;uiError='';
+ try{play(type==='skip'?'reveal':type);syncPanel();view=await store[type](id);if(type==='leave'||type==='acquire'||type==='resume'){selected=null;zoom=1;}clearGesture();sync();}
+ catch(e){console.warn('BOX_ACTION_FAILED',type,String(e?.message??e));uiError='Не удалось сохранить действие. Попробуй ещё раз.';try{view=await store.getView();}catch{}clearGesture();sync();}
  finally{busy=false;syncPanel();}
 }
 function showSheet(kind){
@@ -69,8 +110,9 @@ async function boot(){
    pointer.lx=e.clientX;pointer.ly=e.clientY;
   });
   canvas.addEventListener('pointerup',e=>{
-   if(touch2&&e.pointerId===touch2.id){touch2=null;return;}
-   if(!pointer||e.pointerId!==pointer.id)return;const p=pointer;pointer=null;touch2=null;
+   if(touch2&&e.pointerId===touch2.id){const id=touch2.id;touch2=null;releaseCanvas(id);return;}
+   if(!pointer||e.pointerId!==pointer.id)return;const p=pointer,other=touch2?.id;pointer=null;touch2=null;
+   releaseCanvas(p.id);releaseCanvas(other);
    if(p.pinch){clearGesture();return;}
    if(p.mode==='shelf'&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<15){const i=scene.pick(e.clientX,e.clientY);if(i!==null)selectSlot(i);}
    else{const type=completed(p.mode,p.p);if(type)act(type);else clearGesture();}
