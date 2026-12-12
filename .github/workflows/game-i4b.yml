@@ -1,0 +1,74 @@
+name: GACHA-06 I4B collector UI qualification
+on:
+  pull_request:
+    paths:
+      - 'game-ui/**'
+      - '.github/workflows/game-i4b.yml'
+permissions:
+  contents: read
+concurrency:
+  group: game-i4b-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      I4_HEAD: ${{ github.event.pull_request.head.sha }}
+      GACHA_BUILD: i4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci --no-audit --no-fund
+      - name: Build separate collector preview
+        run: node game-ui/build.mjs
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Actual collector progression, sale, exchange and backup
+        run: node game-ui/collector-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: game-i4-proof
+          path: game-i4-proof/
+          retention-days: 3
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: game-i4-preview
+          path: game-i4-dist/
+          retention-days: 3
+  publish:
+    needs: qualify
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/gacha-06-i4b-ui'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: game-i4-preview
+          path: ${{ runner.temp }}/game-i4-preview
+      - name: Publish only separate I4 preview
+        env:
+          I4_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test -f .gachabox-preview
+          test -f "$RUNNER_TEMP/game-i4-preview/index.html"
+          node -e 'const fs=require("fs"),crypto=require("crypto"),d=process.env.RUNNER_TEMP+"/game-i4-preview",m=require(d+"/build-meta.json");if(m.head!==process.env.I4_HEAD||m.stage!=="GACHA-06-I4B"||m.ruleset!=="economy-b-collection-v2"||m.saveVersion!==2||m.oddsVersion!=="forest-secrets-b-v1"||m.assetBindings.length!==12||m.acceptedArtHead!=="e3a0b608f1dc58c6d40d7073a2625a1c4af3e5fb")process.exit(1);for(const a of m.assetBindings)if(crypto.createHash("sha256").update(fs.readFileSync(d+"/"+a.file)).digest("hex")!==a.sha256)process.exit(1)'
+          git rm -rf --ignore-unmatch game-i4
+          mkdir -p game-i4
+          cp -a "$RUNNER_TEMP/game-i4-preview/." game-i4/
+          git add -A -- game-i4
+          if git diff --cached --name-only | grep -v '^game-i4/'; then exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --cached --quiet; then git commit -m "collector I4B preview: $I4_HEAD"; git push origin HEAD:gh-pages; fi
