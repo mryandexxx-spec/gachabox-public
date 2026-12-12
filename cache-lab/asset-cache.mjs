@@ -16,7 +16,7 @@ function raceAbort(p,signal){
  });
 }
 export function createAssetCache({assetBase,storage=globalThis.caches,fetcher=globalThis.fetch.bind(globalThis),subtle=globalThis.crypto.subtle,memoryLimit=12*1024*1024,diskLimit=24*1024*1024,timeoutMs=20000}={}){
- const ram=new Map(),pending=new Map();let ramBytes=0,queue=Promise.resolve(),diskState='unknown';
+ const ram=new Map(),pending=new Map();let ramBytes=0,queuedBytes=0,queue=Promise.resolve(),diskState='unknown';
  const base=new URL(assetBase);
  function key(record){
   if(!/^[a-zA-Z0-9._-]+\.glb$/.test(record.file)||!/^[a-f0-9]{64}$/.test(record.sha256)||!Number.isSafeInteger(record.bytes)||record.bytes<1||record.bytes>memoryLimit)throw Error('ASSET_MANIFEST');
@@ -43,7 +43,8 @@ export function createAssetCache({assetBase,storage=globalThis.caches,fetcher=gl
  }
  // Serialized, bounded FIFO disk writes; only this dedicated cache is touched.
  function persist(k,bytes){
-  if(bytes.byteLength>diskLimit)return;
+  if(bytes.byteLength>diskLimit||queuedBytes+bytes.byteLength>memoryLimit)return;
+  queuedBytes+=bytes.byteLength;
   queue=queue.then(async()=>{
    const c=await disk();if(!c)return;
    try{
@@ -58,7 +59,7 @@ export function createAssetCache({assetBase,storage=globalThis.caches,fetcher=gl
     if(total+bytes.byteLength>diskLimit)return;
     await c.put(k,new Response(bytes,{headers:{'content-type':'model/gltf-binary','x-gacha-bytes':String(bytes.byteLength)}}));
    }catch{diskState='write-failed'}
-  }).catch(()=>{diskState='write-failed'});
+  }).catch(()=>{diskState='write-failed'}).finally(()=>{queuedBytes-=bytes.byteLength});
  }
  function get(record,{signal}={}){
   const started=performance.now(),k=key(record);
@@ -81,5 +82,5 @@ export function createAssetCache({assetBase,storage=globalThis.caches,fetcher=gl
    job.promise.then(got=>{if(finish())resolve({...got,elapsedMs:Math.round(performance.now()-started)})},e=>{if(finish())reject(e)});
   });
  }
- return {get,clearMemory(){ram.clear();ramBytes=0},flush(){return queue},stats(){return {ramBytes,ramEntries:ram.size,pending:pending.size,diskState,memoryLimit,diskLimit}}};
+ return {get,clearMemory(){ram.clear();ramBytes=0},flush(){return queue},stats(){return {ramBytes,ramEntries:ram.size,queuedBytes,pending:pending.size,diskState,memoryLimit,diskLimit}}};
 }

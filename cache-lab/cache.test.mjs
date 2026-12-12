@@ -44,3 +44,8 @@ test('unavailable storage and quota failures do not prevent display',async()=>{
  const st=storage();st.api.put=async()=>{throw Error('quota')};const q=create({storage:st});assert.equal((await q.get(a)).source,'network');await q.flush();assert.equal(q.stats().diskState,'write-failed');assert.equal((await q.get(a)).source,'memory');
  assert.throws(()=>q.get({...a,file:'../a.glb'}),/ASSET_MANIFEST/);
 });
+
+test('slow disk cannot retain an unbounded write backlog',async()=>{
+ const st=storage();let release;const gate=new Promise(r=>release=r),put=st.api.put;st.api.put=async(k,res)=>{await gate;return put(k,res)};
+ const {create}=setup({storage:st}),cache=create();await cache.get(a);await cache.get(b);await cache.get(c);assert.ok(cache.stats().queuedBytes<=8);assert.ok(cache.stats().ramBytes<=8);release();await cache.flush();assert.equal(cache.stats().queuedBytes,0);
+});
