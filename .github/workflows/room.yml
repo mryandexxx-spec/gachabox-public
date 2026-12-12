@@ -1,0 +1,82 @@
+name: Collection room R1
+on:
+  pull_request:
+    paths:
+      - 'room/**'
+      - '.github/workflows/room.yml'
+      - 'forest-box/core.mjs'
+      - 'blind-box/core/**'
+      - 'toy-series/catalog.mjs'
+      - 'package*.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: room-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      ROOM_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Placement and ownership invariants
+        run: node --test room/core/placement.test.mjs
+      - run: npm ci --no-audit --no-fund
+      - name: Reuse exact qualified R2 models and previews
+        run: node room/build.mjs
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Actual read-only ownership, transactional placement and gallery rendering
+        run: node room/test/browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: room-proof
+          path: room-proof/
+          retention-days: 3
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: room-preview
+          path: room-dist/
+          retention-days: 3
+  publish:
+    needs: qualify
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/gacha-05-r1-gallery'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: room-preview
+          path: ${{ runner.temp }}/room-preview
+      - name: Publish only room subtree
+        env:
+          ROOM_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test -f .gachabox-preview
+          test -f "$RUNNER_TEMP/room-preview/index.html"
+          test -f "$RUNNER_TEMP/room-preview/licenses/ORIGINAL-ASSETS.txt"
+          test ! -e "$RUNNER_TEMP/room-preview/harness.js"
+          node -e 'const m=require(process.env.RUNNER_TEMP+"/room-preview/build-meta.json");if(m.head!==process.env.ROOM_HEAD||m.stage!=="GACHA-05-R1"||m.acceptedArtHead!=="e3a0b608f1dc58c6d40d7073a2625a1c4af3e5fb")process.exit(1)'
+          git rm -rf --ignore-unmatch room
+          mkdir -p room
+          cp -a "$RUNNER_TEMP/room-preview/." room/
+          git add -A -- room
+          if git diff --cached --name-only | grep -v '^room/'; then exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --cached --quiet; then git commit -m "gallery preview: $ROOM_HEAD"; git push origin HEAD:gh-pages; fi

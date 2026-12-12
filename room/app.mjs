@@ -15,9 +15,8 @@ function status(){if(!view)return;const s=view.stats();$('retry').hidden=s.error
 function syncScene(){if(view){view.sync({owned:state.owned,layout:state.layout,draft,verdict:verdict(),inspection});status();}}
 function setDisabled(id,disabled){$(id).disabled=!!disabled;}
 function syncEditor(){
- const selected=draft?.instanceId||'',select=$('instance'),before=select.value;
- select.replaceChildren(el('option',null,'Выбрать игрушку'));select.options[0].value='';
- for(const c of albumView(state.owned,state.layout).cards)for(const [i,t] of c.copies.entries()){const o=el('option',null,c.name+' · '+(i+1)+(t.placed?' · на полке':''));o.value=t.instanceId;select.append(o);}
+ const selected=draft?.instanceId||'',select=$('instance'),signature=JSON.stringify([state.owned.source?.sessionId,state.owned.source?.revision,state.layout?.revision,state.owned.items.length]);
+ if(select.dataset.signature!==signature){select.replaceChildren(el('option',null,'Выбрать игрушку'));select.options[0].value='';for(const c of albumView(state.owned,state.layout).cards)for(const [i,t] of c.copies.entries()){const o=el('option',null,c.name+' · '+(i+1)+(t.placed?' · на полке':''));o.value=t.instanceId;select.append(o);}select.dataset.signature=signature;}
  select.value=selected;$('pose-tools').hidden=!draft;$('editor-hint').hidden=!!draft;
  setDisabled('instance',busy||stale||!state.owned.items.length);setDisabled('auto',busy||stale||!!draft||!state.owned.items.length);
  setDisabled('editor-done',busy);if(draft){const v=verdict();$('support').value=draft.supportId;$('pos-x').value=String(draft.x);$('pos-z').value=String(draft.z);$('snap').setAttribute('aria-pressed',String(snap));$('verdict').dataset.valid=String(!!v?.valid);$('verdict').textContent=v?.valid?'Можно поставить':message(v?.reason);
@@ -114,7 +113,7 @@ function install(){
  $('backup').onclick=()=>{$('backup-status').textContent='';$('backup-sheet').showModal();};$('backup-close').onclick=()=>$('backup-sheet').close();
  $('export-layout').onclick=async()=>{try{download(await store.exportLayout(),'gachabox-gallery-layout.json');$('backup-status').textContent='Расстановка экспортирована.';}catch(e){$('backup-status').textContent=message(e);}};
  $('recover-layout').onclick=async()=>{try{const json=await store.exportRecovery();if(json===null)throw Error('NO_LAYOUT');download(json,'gachabox-gallery-recovery.json');$('backup-status').textContent='Копия сохранённой расстановки.';}catch(e){$('backup-status').textContent=message(e);}};
- $('import-layout').onclick=()=>$('import-file').click();$('import-file').onchange=async()=>{const f=$('import-file').files?.[0];if(!f)return;try{if(f.size>100000)throw Error('INVALID_LAYOUT_JSON');state=await store.restoreEmpty(await f.text());stale=false;error='';clearDraft();inspection=null;mode='browse';view.setFocus('overview');sync();$('backup-status').textContent='Расстановка восстановлена.';}catch(e){$('backup-status').textContent=message(e);}finally{$('import-file').value='';}};
+ $('import-layout').onclick=()=>$('import-file').click();$('import-file').onchange=async()=>{const f=$('import-file').files?.[0];if(!f||busy)return;busy=true;epoch++;try{if(f.size>100000)throw Error('INVALID_LAYOUT_JSON');state=await store.restoreEmpty(await f.text());stale=false;error='';clearDraft();inspection=null;mode='browse';view.setFocus('overview');sync();$('backup-status').textContent='Расстановка восстановлена.';}catch(e){$('backup-status').textContent=message(e);}finally{busy=false;$('import-file').value='';sync();}};
 }
 async function boot(){
  try{store=await openRoomStore();view=createGalleryView(canvas,status);install();try{state=await store.getState();}catch(e){quarantine(e);}sync();document.body.dataset.ready='true';

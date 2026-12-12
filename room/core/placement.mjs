@@ -48,7 +48,7 @@ function validatePose(p,map,others){
 export function validateLayout(layout,owned){
  validateOwnership(owned);ok(layout!==null&&keys(layout,['schema','layoutVersion','source','sourceRevision','revision','placements'])&&layout.schema===SCHEMA&&layout.layoutVersion===LAYOUT_VERSION&&safeInt(layout.sourceRevision)&&safeInt(layout.revision)&&Array.isArray(layout.placements),'INVALID_LAYOUT');
  ok(owned.source!==null,'SOURCE_MISSING');
- ok(keys(layout.source,['sessionId','seriesId','catalogVersion'])&&equal(layout.source,identity(owned.source)),'SOURCE_CHANGED');
+ ok(keys(layout.source,['sessionId','seriesId','catalogVersion'])&&Object.entries(identity(owned.source)).every(([k,v])=>layout.source[k]===v),'SOURCE_CHANGED');
  ok(layout.sourceRevision<=owned.source.revision,'SOURCE_ROLLBACK');
  const map=ownedMap(owned),seen=new Set(),checked=[];
  for(const p of layout.placements){ok(p&&typeof p.instanceId==='string'&&!seen.has(p.instanceId),'DUPLICATE_PLACEMENT');validatePose(p,map,checked);seen.add(p.instanceId);checked.push(p);}
