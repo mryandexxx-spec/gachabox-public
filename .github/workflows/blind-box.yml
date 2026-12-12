@@ -1,4 +1,4 @@
-name: Blind box core
+name: Blind box lab
 on:
   pull_request:
     paths:
@@ -14,15 +14,75 @@ jobs:
   qualify:
     runs-on: ubuntu-latest
     timeout-minutes: 8
+    env:
+      BOX_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Exact RNG and session transition tests
-        run: node --test blind-box/test/core.test.mjs
+        run: node --test blind-box/test/core.test.mjs blind-box/test/gesture.test.mjs
       - name: Install existing locked browser-test dependencies
         run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium webkit
       - name: Real browser IndexedDB transactions
         run: node blind-box/test/browser.mjs
+      - name: Verify original asset hashes and import five GLBs in both renderers
+        run: node blind-box/test/toy-import.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: toy-import-proof
+          path: toy-proof/
+          retention-days: 3
+          if-no-files-found: ignore
+
+      - name: Build separate portrait unboxing preview
+        run: node blind-box/build.mjs
+      - name: Check full visual unboxing flow on both browsers
+        run: node blind-box/test/visual.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: box-visual-proof
+          path: box-proof/
+          retention-days: 3
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: box-preview
+          path: blind-dist/
+          retention-days: 3
+  publish-box-preview:
+    needs: qualify
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/gacha-03-b2-box-visual'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: box-preview
+          path: ${{ runner.temp }}/box-preview
+      - name: Publish only boxes subdirectory, retain exact claw files
+        env:
+          BOX_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test -f .gachabox-preview
+          test -f "$RUNNER_TEMP/box-preview/index.html"
+          test -f "$RUNNER_TEMP/box-preview/assets/toys/LICENSE.txt"
+          node -e 'if(require(process.env.RUNNER_TEMP+"/box-preview/build-meta.json").head!==process.env.BOX_HEAD)process.exit(1)'
+          git rm -rf --ignore-unmatch boxes
+          mkdir -p boxes
+          cp -a "$RUNNER_TEMP/box-preview/." boxes/
+          git add -A -- boxes
+          if git diff --cached --name-only | grep -v '^boxes/'; then exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --cached --quiet; then git commit -m "boxes preview: $BOX_HEAD"; git push origin HEAD:gh-pages; fi

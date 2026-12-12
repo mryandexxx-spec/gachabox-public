@@ -1,0 +1,12 @@
+import {build} from 'esbuild';
+import {mkdir,cp,rm,writeFile,readFile,stat} from 'node:fs/promises';
+const dir=process.env.BOX_OUT||'blind-dist';
+await rm(dir,{recursive:true,force:true});await mkdir(dir,{recursive:true});
+await cp('blind-box/visual/index.html',dir+'/index.html');await cp('blind-box/visual/style.css',dir+'/style.css');
+await cp('blind-box/assets',dir+'/assets',{recursive:true});
+await build({entryPoints:['blind-box/visual/app.mjs'],bundle:true,format:'esm',target:'safari17',minify:true,legalComments:'linked',outfile:dir+'/app.js'});
+await mkdir(dir+'/licenses',{recursive:true});await cp('node_modules/three/LICENSE',dir+'/licenses/three-LICENSE.txt');
+await writeFile(dir+'/build-meta.json',JSON.stringify({head:process.env.BOX_HEAD||'local',stage:'GACHA-03-B2'}));
+const manifest=JSON.parse(await readFile(dir+'/assets/toys/manifest.json','utf8'));
+const bytes=(await stat(dir+'/app.js')).size+manifest.assets.reduce((n,a)=>n+a.bytes,0);
+if(bytes>5*1024*1024)throw Error('Box visual payload exceeds 5 MiB');console.log('BOX_BUILD_BYTES '+bytes);
