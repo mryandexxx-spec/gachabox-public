@@ -1,4 +1,5 @@
-import {displayForSeries} from './series-assets.mjs';
+import {seriesRegistry} from '../game-series/registry.mjs';
+const displayForSeries=id=>seriesRegistry.displayFor(id);
 import {ACTIVE_RULES} from './active-rules.mjs';
 const $=id=>document.getElementById(id);
 const rarity={common:'Обычная',rare:'Редкая',ultra:'Ультраредкая',secret:'Секретная'};

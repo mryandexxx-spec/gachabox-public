@@ -1,0 +1,54 @@
+name: GACHA-06 C6D staged content integration
+on:
+  push:
+    branches:
+      - feat/gacha-06-c6d-content
+permissions:
+  contents: read
+concurrency:
+  group: c6d-staged
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Affected state, placement, content bindings and asset cache
+        run: node --test room/core/placement.test.mjs room-r2/core/placement.test.mjs room-r3/test/placement.test.mjs game-core/state.test.mjs game-core/economy.test.mjs game-core/collection.test.mjs game-core/income.test.mjs game-core/activities.test.mjs game-series/registry.test.mjs game-series/state.test.mjs game-series/placement.test.mjs game-series/content.test.mjs cache-lab/cache.test.mjs
+      - run: npm ci --no-audit --no-fund
+      - name: Build original-only candidate, test fixture, and empty offline assembly template
+        env:
+          GACHA_BUILD: c6
+          C6_HEAD: ${{ github.sha }}
+        run: |
+          node game-ui/build.mjs
+          test ! -d game-c6-dist/assets/models/demo-blue
+          test ! -e game-c6-dist/content-pack.mjs
+          GACHA_C6_FIXTURE=1 node game-ui/build.mjs
+          GACHA_C6_ASSEMBLY=1 node game-ui/build.mjs
+          test -f game-c6-assembly-dist/content-pack.mjs
+          grep -q 'content-pack.mjs' game-c6-assembly-dist/hub.js
+          git archive --format=zip -o c6d-source.zip HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: c6d-empty-assembly
+          path: |
+            game-c6-assembly-dist/
+            c6d-source.zip
+          retention-days: 3
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Actual integrated scene compatibility with original-only test fixtures
+        run: node game-series/ui-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: game-c6d-proof
+          path: game-c6-proof/
+          retention-days: 3
+          if-no-files-found: ignore

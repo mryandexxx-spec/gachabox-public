@@ -83,7 +83,7 @@ assert.deepEqual([...used].sort(),Object.keys(transforms).sort());
 const bundles={};for(const file of ['hub.js','claw.js','boxes.js','room.js'])bundles[file]=(await stat(join(out,file))).size;
 assert.ok(bundles['claw.js']<=6*1024*1024);
 for(const file of ['hub.js','boxes.js','room.js'])assert.ok(bundles[file]<=1572864,file+' boot budget');
-const result={head,stage:series?'GACHA-06-C6C':activities?'GACHA-06-I5BC':collection?'GACHA-06-I4B':economy?'GACHA-06-I3':'GACHA-06-I2B',ruleset,...(series?{saveVersion:5,fixtureOnly:seriesFixture}:activities?{saveVersion:4}:collection?{saveVersion:2}:{}),...(economy?{oddsVersion:rules.oddsVersion}:{}),acceptedArtHead:art,sourcePages:pages,assetBindings:meta.room.assetBindings,bundles};
+const result={head,stage:series?'GACHA-06-C6D':activities?'GACHA-06-I5BC':collection?'GACHA-06-I4B':economy?'GACHA-06-I3':'GACHA-06-I2B',ruleset,...(series?{saveVersion:5,fixtureOnly:seriesFixture}:activities?{saveVersion:4}:collection?{saveVersion:2}:{}),...(economy?{oddsVersion:rules.oddsVersion}:{}),acceptedArtHead:art,sourcePages:pages,assetBindings:meta.room.assetBindings,bundles};
 if(assembly)await write('content-pack.mjs','export const extraDefinitions=[],extraGeometry=[],presentation=[],reviewOnly=true;\n');
-if(assembly)result.assemblyOnly=true;
+if(assembly){result.assemblyOnly=true;result.publish=false;}
 await write('build-meta.json',JSON.stringify(result));console.log((series?'C6C_BUILD ':activities?'I5BC_BUILD ':collection?'I4B_BUILD ':economy?'I3_BUILD ':'I2B_BUILD ')+JSON.stringify(result));

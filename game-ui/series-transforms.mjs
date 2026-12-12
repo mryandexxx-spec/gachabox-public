@@ -38,7 +38,7 @@ async function switchSeries(id){
   if(closed){disposePackageArt(art);return}
   const old=scene;scene=null;old.dispose();view=next;selected=null;zoom=1;
   scene=createScene(canvas,status,view,art);sync();
- }catch(e){if(!closed){uiError=e?.message==='SERIES_LOCKED'?'Серия ещё закрыта.':'Не удалось открыть серию.';if(!scene){$('error').hidden=false;$('error').textContent=uiError;failure(e)}else {view=await store.getView().catch(()=>view);sync()}}}
+ }catch(e){if(!closed){uiError=e?.message==='SERIES_LOCKED'?'Серия ещё закрыта.':'Не удалось открыть серию.';if(!scene){$('error').hidden=false;$('error').textContent=uiError;failure(e)}else {view=await store.chooseSeries(view.seriesId).catch(()=>view);sync()}}}
  finally{busy=false;if(!closed&&scene)syncPanel()}
 }
 function showSheet(kind){`);
