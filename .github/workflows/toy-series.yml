@@ -56,19 +56,20 @@ jobs:
         with:
           name: forest-series-preview
           path: ${{ runner.temp }}/forest-series-preview
-      - name: Publish only series subtree with exact qualified manifest
+      - name: Publish only series-r2 subtree; preserve exact R1 and qualified manifest
         env:
           SERIES_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           test -f .gachabox-preview
+          test "$(git rev-parse HEAD:series)" = '1ff57923c2b985c24820bd756684552b9f767d5d'
           test -f "$RUNNER_TEMP/forest-series-preview/index.html"
           test -f "$RUNNER_TEMP/forest-series-preview/assets/NOTICE.txt"
-          node -e 'const fs=require("fs"),crypto=require("crypto"),d=process.env.RUNNER_TEMP+"/forest-series-preview",m=require(d+"/build-meta.json");if(m.head!==process.env.SERIES_HEAD||m.state!=="qualified"||crypto.createHash("sha256").update(fs.readFileSync(d+"/assets/manifest.json")).digest("hex")!==m.manifestSha256)process.exit(1)'
-          git rm -rf --ignore-unmatch series
-          mkdir -p series
-          cp -a "$RUNNER_TEMP/forest-series-preview/." series/
-          git add -A -- series
-          if git diff --cached --name-only | grep -v '^series/'; then exit 1; fi
+          node -e 'const fs=require("fs"),crypto=require("crypto"),d=process.env.RUNNER_TEMP+"/forest-series-preview",m=require(d+"/build-meta.json");if(m.head!==process.env.SERIES_HEAD||m.state!=="qualified"||m.reviewRevision!==2||crypto.createHash("sha256").update(fs.readFileSync(d+"/assets/manifest.json")).digest("hex")!==m.manifestSha256)process.exit(1)'
+          git rm -rf --ignore-unmatch series-r2
+          mkdir -p series-r2
+          cp -a "$RUNNER_TEMP/forest-series-preview/." series-r2/
+          git add -A -- series-r2
+          if git diff --cached --name-only | grep -v '^series-r2/'; then exit 1; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if ! git diff --cached --quiet; then git commit -m "forest series preview: $SERIES_HEAD"; git push origin HEAD:gh-pages; fi

@@ -2,14 +2,14 @@ import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {makePackage} from './packaging.mjs';
+import {makePackage} from './packaging-v2.mjs';
 const canvas=document.querySelector('#canvas'),stage=document.querySelector('#stage'),status=document.querySelector('#status'),material=document.querySelector('#material');
-const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.86;
 const scene=new T.Scene();scene.background=new T.Color('#f0e2d5');
-const pmrem=new T.PMREMGenerator(renderer),room=new RoomEnvironment();const env=pmrem.fromScene(room,.05);scene.environment=env.texture;scene.environmentIntensity=.75;room.dispose();pmrem.dispose();
-scene.add(new T.HemisphereLight(0xfff3e5,0xa69ab3,1.15));
-for(const [xyz,intensity,color] of [[[-3,5,4],2.0,0xffefd9],[[3,2,2],1.2,0xe8edff],[[0,4,-3],1.4,0xffe6d2]]){const l=new T.DirectionalLight(color,intensity);l.position.set(...xyz);scene.add(l)}
-const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=128;const ctx=shadowCanvas.getContext('2d');const gradient=ctx.createRadialGradient(64,64,5,64,64,64);gradient.addColorStop(0,'rgba(87,58,66,.27)');gradient.addColorStop(.52,'rgba(87,58,66,.14)');gradient.addColorStop(1,'rgba(87,58,66,0)');ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128);const shadowTex=new T.CanvasTexture(shadowCanvas);shadowTex.colorSpace=T.SRGBColorSpace;const shadow=new T.Mesh(new T.PlaneGeometry(1.75,1.35),new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=-.007;scene.add(shadow);
+const pmrem=new T.PMREMGenerator(renderer),room=new RoomEnvironment();const env=pmrem.fromScene(room,.05);scene.environment=env.texture;scene.environmentIntensity=.50;room.dispose();pmrem.dispose();
+scene.add(new T.HemisphereLight(0xfff3e5,0xa69ab3,.62));
+for(const [xyz,intensity,color] of [[[-3,5,4],2.20,0xffefd9],[[3,2,2],.48,0xe8edff],[[0,4,-3],.90,0xffe6d2]]){const l=new T.DirectionalLight(color,intensity);l.position.set(...xyz);scene.add(l)}
+const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=128;const ctx=shadowCanvas.getContext('2d');const gradient=ctx.createRadialGradient(64,64,5,64,64,64);gradient.addColorStop(0,'rgba(87,58,66,.34)');gradient.addColorStop(.52,'rgba(87,58,66,.17)');gradient.addColorStop(1,'rgba(87,58,66,0)');ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128);const shadowTex=new T.CanvasTexture(shadowCanvas);shadowTex.colorSpace=T.SRGBColorSpace;const shadow=new T.Mesh(new T.PlaneGeometry(1.75,1.35),new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=-.007;scene.add(shadow);
 const camera=new T.PerspectiveCamera(36,1,.02,30),controls=new OrbitControls(camera,canvas);controls.enablePan=false;controls.enableDamping=false;controls.minPolarAngle=.23;controls.maxPolarAngle=Math.PI*.64;controls.target.set(0,.51,0);controls.minDistance=.72;controls.maxDistance=5;controls.rotateSpeed=.75;controls.zoomSpeed=.8;
 const capture=new URLSearchParams(location.search).get('capture')==='1';if(capture)document.body.classList.add('capture');
 let current=null,currentId=null,sequence=0,request=0,disposed=false,baseTriangles=2,controller=null;
