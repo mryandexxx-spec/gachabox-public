@@ -1,0 +1,45 @@
+import {chromium,webkit} from 'playwright';
+import assert from 'node:assert/strict';
+import {readFile,mkdir} from 'node:fs/promises';
+import {createServer} from 'node:http';
+import {join,resolve,sep,extname} from 'node:path';
+const root=resolve('cache-dist'),records=JSON.parse(await readFile(join(root,'assets/manifest.json'),'utf8'));
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.glb':'model/gltf-binary'};
+let behavior='normal';
+const server=createServer(async(req,res)=>{try{
+ const p=new URL(req.url,'http://127.0.0.1').pathname,f=resolve(root,'.'+(p==='/'?'/index.html':p));if(!f.startsWith(root+sep))throw Error('path');
+ const b=await readFile(f);if(p.endsWith('/compact.glb')){const mode=behavior;if(mode==='slow')await new Promise(r=>setTimeout(r,800));if(mode==='corrupt')b[0]^=255;if(mode==='fail'){res.writeHead(503);res.end();return}}
+ res.writeHead(200,{'Content-Type':mime[extname(f)]||'application/octet-stream','Cache-Control':'no-store'});res.end(b)
+}catch{if(!res.headersSent)res.writeHead(404);res.end()}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));await mkdir('cache-proof',{recursive:true});
+const origin='http://127.0.0.1:'+server.address().port,cacheName='gachabox-f54-assets-v1',baseTriangles=6*records.find(x=>x.id==='base').triangles;
+const state=page=>page.evaluate(()=>window.cacheAudit.stats()),detail=(page,mode)=>page.evaluate(mode=>window.cacheAudit.setDetail(mode),mode);
+const waitReady=page=>page.waitForFunction(()=>window.cacheAudit?.stats().ready,null,{timeout:60000});
+const resetDisk=page=>page.evaluate(async name=>{await window.cacheAudit.flush();await caches.delete(name);window.cacheAudit.clearMemory()},cacheName);
+const checkBase=(s,b)=>{assert.equal(s.mode,'base');assert.equal(s.baseVisible,6);assert.equal(s.detailSlots,0);assert.equal(s.triangles,baseTriangles);assert.equal(s.geometries,b.geometries);assert.equal(s.textures,b.textures);assert.equal(s.heldGeometries,b.heldGeometries)};
+try{
+ for(const [name,type] of [['chromium',chromium],['webkit',webkit]]){
+  behavior='normal';const browser=await type.launch(name==='chromium'?{headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}:{headless:true});
+  try{
+   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true,isMobile:true});const errors=[],requests=[];
+   page.on('pageerror',e=>errors.push(String(e)));page.on('request',r=>requests.push(r.url()));
+   await page.goto(origin);await waitReady(page);const b=await state(page);assert.equal(b.triangles,baseTriangles);assert.equal(b.baseVisible,6);assert.equal(requests.filter(u=>/\/assets\/(mobile|compact)\.glb/.test(u)).length,0);
+   await page.evaluate(async()=>{const c=await caches.open('unrelated-sentinel');await c.put('/sentinel',new Response('keep'))});
+   const m=await detail(page,'mobile');assert.equal(m.ok,true);assert.equal(m.source,'network');let s=await state(page);assert.equal(s.detailSlots,1);assert.equal(s.baseVisible,5);assert.equal(s.triangles,baseTriangles-22336+77336);await detail(page,'base');checkBase(await state(page),b);
+   behavior='slow';const request=page.waitForRequest(r=>r.url().includes('/compact.glb?'));const delayed=detail(page,'compact');await request;assert.equal((await state(page)).baseVisible,6);await page.locator('#next').tap();assert.equal((await delayed).ok,false);await page.waitForTimeout(900);checkBase(await state(page),b);assert.equal((await state(page)).selected,1);
+   behavior='corrupt';const invalid=await detail(page,'compact');assert.equal(invalid.ok,false);assert.match(invalid.reason,/ASSET_HASH/);checkBase(await state(page),b);
+   behavior='fail';assert.equal((await detail(page,'compact')).ok,false);checkBase(await state(page),b);
+   behavior='normal';const full=await detail(page,'compact');assert.equal(full.ok,true);assert.equal(full.source,'network');s=await state(page);assert.equal(s.triangles,baseTriangles-22336+187336);assert.equal(s.detailSlots,1);assert.equal(s.baseVisible,5);await page.screenshot({path:'cache-proof/'+name+'-detail.png'});
+   await detail(page,'base');checkBase(await state(page),b);assert.equal((await detail(page,'compact')).source,'memory');
+   await page.evaluate(()=>window.cacheAudit.flush());await page.reload();await waitReady(page);assert.equal((await detail(page,'compact')).source,'persistent');
+   await detail(page,'base');await page.evaluate(async({name,record})=>{const c=await caches.open(name),url=new URL('./assets/'+record.file,document.baseURI);url.searchParams.set('sha256',record.sha256);await c.put(url.href,new Response(new Uint8Array(record.bytes),{headers:{'x-gacha-bytes':String(record.bytes)}}));window.cacheAudit.clearMemory()},{name:cacheName,record:records.find(x=>x.id==='compact')});
+   assert.equal((await detail(page,'compact')).source,'network');await page.evaluate(()=>window.cacheAudit.flush());
+   await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));assert.equal((await state(page)).suspended,true);checkBase(await state(page),b);await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));assert.equal((await state(page)).suspended,false);assert.equal((await detail(page,'mobile')).ok,true);await detail(page,'base');checkBase(await state(page),b);
+   const report=await page.evaluate(()=>window.cacheAudit.probe());assert.equal(report.complete,true,JSON.stringify(report));assert.equal(report.rows[2].source,'memory');assert.equal(report.rows[3].source,'persistent');assert.ok(report.cache.ramBytes<=12*1024*1024);assert.equal(await page.locator('#copy').isEnabled(),true);
+   assert.equal(await page.evaluate(async()=>await (await (await caches.open('unrelated-sentinel')).match('/sentinel')).text()),'keep');
+   await detail(page,'base');checkBase(await state(page),b);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1&&document.documentElement.scrollWidth<=innerWidth+1));assert.ok(requests.every(u=>u.startsWith(origin)||u.startsWith('blob:')||u.startsWith('data:')));assert.deepEqual(errors,[]);
+   console.log('CACHE_BROWSER',name,'PASS',JSON.stringify(report));await page.close();
+  }finally{await browser.close()}
+ }
+}finally{await new Promise(r=>server.close(r))}
