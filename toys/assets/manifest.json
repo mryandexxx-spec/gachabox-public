@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "stage": "T1-samples",
+  "assets": [
+    {
+      "id": "fox",
+      "file": "fox.glb",
+      "sha256": "e8372a22b2ae5dee8793ef6a4e5effa0c12f318853b2145b8597e218dedf97c1",
+      "bytes": 788876,
+      "triangles": 22336,
+      "vertices": 11679,
+      "materials": 3,
+      "parts": 35,
+      "bounds": [
+        [
+          -0.5195104707598615,
+          0,
+          -0.43835321950434125
+        ],
+        [
+          0.8636190408210653,
+          1.72,
+          0.42000000000000004
+        ]
+      ],
+      "textures": 2,
+      "textureSize": 128,
+      "source": "original GachaBox T1 recipe; no external assets"
+    },
+    {
+      "id": "firefly",
+      "file": "firefly.glb",
+      "sha256": "5413186cfc83dcbd33c7aadb498c07322d064678e19ece54ab27bb8d9a9dabda",
+      "bytes": 706660,
+      "triangles": 20076,
+      "vertices": 10486,
+      "materials": 4,
+      "parts": 29,
+      "bounds": [
+        [
+          -0.6030717657406679,
+          0,
+          -0.3718019882945428
+        ],
+        [
+          0.6030717657406679,
+          1.649,
+          0.471
+        ]
+      ],
+      "textures": 0,
+      "textureSize": 0,
+      "source": "original GachaBox T1 recipe; no external assets"
+    }
+  ]
+}
