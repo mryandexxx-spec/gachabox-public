@@ -60,10 +60,10 @@ export async function createClawController(session,rig,{generation='rig-'+global
   }catch(e){fault=String(e?.message??e);return false}
  }
  async function abandon(confirmed){
-  if(!confirmed)throw Error('CONFIRM_ABANDON');
+  if(confirmed!==true)throw Error('CONFIRM_ABANDON');
   if(unavailable()||busy||!attempt)throw Error('CLAW_NOT_READY');
   paused=true;
-  await launch(async()=>{await collect();await settle('abandoned')});
+  await launch(async()=>{await collect();await settle('abandoned',true)});
   // Physical rig remains stopped; caller must dispose before moving to another scene.
  }
  async function dispose({interrupted=false}={}){
