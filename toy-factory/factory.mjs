@@ -1,9 +1,9 @@
 import {mkdirSync,writeFileSync} from 'node:fs';
-import {join} from 'node:path';
+import {join,resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {deflateSync} from 'node:zlib';
 import assert from 'node:assert/strict';
-const out=process.argv[2]||'toy-dist/assets';mkdirSync(out,{recursive:true});
 const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,s)=>a.map(v=>v*s),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>mul(a,1/(Math.hypot(...a)||1));
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)},linear=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4;
 const hex=s=>s.match(/../g).map(v=>linear(parseInt(v,16)/255));
@@ -43,4 +43,8 @@ function firefly(){const f=makeFactory('firefly'),{sweep:s,oval:o,tube:t}=f;cons
  for(const q of [-1,1]){o('little boot '+q,'vinyl',[q*.17,.105,.105],[.14,.105,.17],'777e99');s('wing shell '+q,'satin',[[q*.13,.43,-.22,0,0],[q*.27,.54,-.27,.17,.065],[q*.39,.79,-.29,.21,.074],[q*.36,1.02,-.23,.165,.062],[q*.23,1.15,-.17,0,0]],(p,u,v)=>mix(hex('b3b0d1'),hex('e2d5bd'),smooth(.2,.82,v)),32,5);t('raised wing vein '+q,'satin',[[q*.22,.54,-.315],[q*.31,.73,-.36],[q*.37,.91,-.35],[q*.28,1.05,-.27]],.008,'d7d0dc');s('antenna '+q,'vinyl',[[q*.20,1.22,-.01,0,0],[q*.23,1.36,-.005,.028,.028],[q*.31,1.49,.015,.025,.025],[q*.34,1.56,.055,.021,.021],[q*.33,1.60,.07,0,0]],'777e99',18,4);o('antenna pearl '+q,'amber',[q*.33,1.59,.07],[.056,.059,.054],'f6cb83',24);o('eye '+q,'satin',[q*.158,1.012,.302],[.041,.055,.017],'413b4e',24);o('eye sparkle '+q,'satin',[q*.158-.010,1.029,.318],[.012,.014,.006],'fff0d9',16);o('cheek '+q,'vinyl',[q*.234,.938,.268],[.063,.028,.013],'d6a4a8',24);s('little arm '+q,'vinyl',[[q*.17,.65,.02,0,0],[q*.264,.59,.075,.103,.101],[q*.29,.49,.198,.104,.104],[q*.214,.43,.295,.088,.085],[q*.10,.425,.345,0,0]],'a3a3b9',28,4);}
  t('smile','vinyl',[[-.05,.925,.326],[0,.905,.337],[.05,.925,.326]],.007,'67586f');
  s('lantern glass','amber',[[0,.25,.345,0,0],[0,.28,.345,.115,.106],[0,.38,.345,.137,.126],[0,.52,.345,.112,.104],[0,.56,.345,0,0]],'f2bc64',32,4);for(const [name,y,r] of [['base',.265,.135],['cap',.535,.125]])s('lantern '+name,'metal',[[0,y-.036,.345,0,0],[0,y-.024,.345,r*.89,r*.83],[0,y,.345,r,r*.91],[0,y+.024,.345,r*.9,r*.83],[0,y+.033,.345,0,0]],'9b754d',32,3);for(let i=0;i<4;i++){let a=(i+.5)*Math.PI/2;const x=Math.cos(a),z=Math.sin(a);t('lantern rib '+i,'metal',[[x*.117,.28,.345+z*.108],[x*.148,.39,.345+z*.139],[x*.117,.52,.345+z*.108]],.013,'a58356',10)}t('lantern handle','metal',[[-.066,.545,.345],[-.064,.60,.345],[0,.625,.345],[.064,.60,.345],[.066,.545,.345]],.012,'a58356',12);return f.build();}
+export {makeFactory,fox,firefly,hex,mix,smooth};
+if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+const out=process.argv[2]||'toy-dist/assets';mkdirSync(out,{recursive:true});
 const assets=[];for(const maker of [fox,firefly]){const a=maker(),b=maker();assert(a.glb.equals(b.glb),'non deterministic export');writeFileSync(join(out,a.record.file),a.glb);assets.push(a.record)}writeFileSync(join(out,'manifest.json'),JSON.stringify({version:1,stage:'T1-samples',assets},null,2)+'\n');console.log(JSON.stringify(assets,null,2));
+}

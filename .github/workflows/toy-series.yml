@@ -1,0 +1,74 @@
+name: Toy series lab
+on:
+  pull_request:
+    paths:
+      - 'toy-series/**'
+      - '.github/workflows/toy-series.yml'
+      - 'toy-factory/factory.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: toy-series-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      SERIES_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci --no-audit --no-fund
+      - name: Deterministic production of all six versioned assets
+        run: node toy-series/build.mjs
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Manifest gates, actual previews, lazy GLB viewer and packaging
+        run: node toy-series/test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: forest-series-proof
+          path: series-proof/
+          retention-days: 3
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forest-series-preview
+          path: series-dist/
+          retention-days: 3
+  publish-series-preview:
+    needs: qualify
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/gacha-04-t2-forest-series'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: forest-series-preview
+          path: ${{ runner.temp }}/forest-series-preview
+      - name: Publish only series subtree with exact qualified manifest
+        env:
+          SERIES_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test -f .gachabox-preview
+          test -f "$RUNNER_TEMP/forest-series-preview/index.html"
+          test -f "$RUNNER_TEMP/forest-series-preview/assets/NOTICE.txt"
+          node -e 'const fs=require("fs"),crypto=require("crypto"),d=process.env.RUNNER_TEMP+"/forest-series-preview",m=require(d+"/build-meta.json");if(m.head!==process.env.SERIES_HEAD||m.state!=="qualified"||crypto.createHash("sha256").update(fs.readFileSync(d+"/assets/manifest.json")).digest("hex")!==m.manifestSha256)process.exit(1)'
+          git rm -rf --ignore-unmatch series
+          mkdir -p series
+          cp -a "$RUNNER_TEMP/forest-series-preview/." series/
+          git add -A -- series
+          if git diff --cached --name-only | grep -v '^series/'; then exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --cached --quiet; then git commit -m "forest series preview: $SERIES_HEAD"; git push origin HEAD:gh-pages; fi
