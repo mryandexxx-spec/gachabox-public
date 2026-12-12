@@ -1,0 +1,11 @@
+import {build} from 'esbuild';
+import {rm,mkdir,cp,writeFile,readFile,stat} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
+const dir='toy-dist';await rm(dir,{recursive:true,force:true});await mkdir(dir,{recursive:true});
+execFileSync(process.execPath,['toy-factory/factory.mjs',dir+'/assets'],{stdio:'inherit'});
+await cp('toy-factory/index.html',dir+'/index.html');await cp('toy-factory/style.css',dir+'/style.css');
+await build({entryPoints:['toy-factory/app.mjs'],bundle:true,format:'esm',target:'safari17',minify:true,legalComments:'linked',outfile:dir+'/app.js'});
+await mkdir(dir+'/licenses',{recursive:true});await cp('node_modules/three/LICENSE',dir+'/licenses/three-LICENSE.txt');await cp('toy-factory/NOTICE.txt',dir+'/assets/NOTICE.txt');
+const m=JSON.parse(await readFile(dir+'/assets/manifest.json','utf8'));const bytes=(await stat(dir+'/app.js')).size+m.assets.reduce((n,a)=>n+a.bytes,0);
+if(bytes>4*1024*1024)throw Error('T1 preview payload exceeds provisional 4 MiB limit');
+await writeFile(dir+'/build-meta.json',JSON.stringify({head:process.env.TOY_HEAD||'local',stage:'GACHA-04-T1',bytes}));console.log('TOY_BUILD_BYTES '+bytes);

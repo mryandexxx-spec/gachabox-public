@@ -1,0 +1,73 @@
+name: Toy Factory T1
+on:
+  pull_request:
+    paths:
+      - 'toy-factory/**'
+      - '.github/workflows/toy-factory.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: toy-factory-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      TOY_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci --no-audit --no-fund
+      - name: Deterministic GLB production and isolated preview
+        run: node toy-factory/build.mjs
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Validate GLBs, render all views and qualify viewer on both browsers
+        run: node toy-factory/test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: factory-render-proof
+          path: toy-proof/
+          retention-days: 3
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: factory-preview
+          path: toy-dist/
+          retention-days: 3
+  publish-toy-preview:
+    needs: qualify
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/gacha-04-t1-toy-factory'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: factory-preview
+          path: ${{ runner.temp }}/factory-preview
+      - name: Publish only toys subdirectory
+        env:
+          TOY_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test -f .gachabox-preview
+          test -f "$RUNNER_TEMP/factory-preview/index.html"
+          test -f "$RUNNER_TEMP/factory-preview/assets/NOTICE.txt"
+          node -e 'if(require(process.env.RUNNER_TEMP+"/factory-preview/build-meta.json").head!==process.env.TOY_HEAD)process.exit(1)'
+          git rm -rf --ignore-unmatch toys
+          mkdir -p toys
+          cp -a "$RUNNER_TEMP/factory-preview/." toys/
+          git add -A -- toys
+          if git diff --cached --name-only | grep -v '^toys/'; then exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --cached --quiet; then git commit -m "toy factory preview: $TOY_HEAD"; git push origin HEAD:gh-pages; fi
