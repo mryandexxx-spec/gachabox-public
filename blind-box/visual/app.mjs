@@ -3,7 +3,7 @@ import {createBoxScene} from './scene.mjs';
 import {dragProgress,completed,phaseCommand} from './gesture.mjs';
 const $=id=>document.getElementById(id),canvas=$('view');
 const rarity={common:'Обычная',rare:'Редкая',ultra:'Ультраредкая',secret:'Секретная'};
-let store,view,scene,selected=null,busy=false,pointer=null,touch2=null,sound=true,ctx=null,uiError='',zoom=1;
+let store,view,scene,selected=null,busy=false,pointer=null,touch2=null,sound=true,ctx=null,uiError='',zoom=1,refreshEpoch=0;
 function play(kind){
  if(!sound)return;try{ctx??=new (window.AudioContext||window.webkitAudioContext)();ctx.resume().catch(()=>{});
  const dur=kind==='reveal'?.16:.085,b=ctx.createBuffer(1,Math.floor(ctx.sampleRate*dur),ctx.sampleRate),a=b.getChannelData(0);
@@ -21,43 +21,53 @@ function clearGesture(){
  if(Object.hasOwn(phaseCommand,was))scene?.setProgress(0);
  $('fill').style.width='0%';
 }
-function selectSlot(i){if(busy||active()||!view?.shelf[i])return;selected=view.shelf[i];zoom=1;sync();}
+function selectSlot(i){if(document.hidden||busy||active()||!view?.shelf[i])return;selected=view.shelf[i];zoom=1;sync();}
 function status(){if(view&&scene)syncPanel();}
-// A direct touch/pen tap is handled on pointerup, independent of the browser's
-// compatibility click suppression after a canvas drag. Keyboard/mouse and
-// assistive activation retain native click. Deduplicate the compatibility click.
+// Physical pointer activation belongs to the press that started it, not to
+// a later compatibility click. Keyboard/assistive click remains independent.
 const controls=new WeakMap();
 function control(button,text,action,hidden=false){
  let c=controls.get(button);
  if(!c){
-  c={action:null,press:null,suppressUntil:0};controls.set(button,c);
+  c={action:null,press:null,suppressPointerClick:false};controls.set(button,c);
+  c.cancel=()=>{
+   const p=c.press;c.press=null;
+   if(p){c.suppressPointerClick=true;if(button.hasPointerCapture(p.id))button.releasePointerCapture(p.id);}
+  };
   button.addEventListener('pointerdown',e=>{
-   if(button.disabled||button.hidden||!['touch','pen'].includes(e.pointerType)||e.button!==0||c.press)return;
-   e.preventDefault();c.press={id:e.pointerId,x:e.clientX,y:e.clientY,action:c.action};
+   if(document.hidden||busy||button.disabled||button.hidden||e.button!==0||c.press)return;
+   if(e.pointerType==='touch'||e.pointerType==='pen')e.preventDefault();
+   c.suppressPointerClick=false;
+   c.press={id:e.pointerId,x:e.clientX,y:e.clientY,action:c.action};
    button.setPointerCapture(e.pointerId);
   });
-  const cancel=e=>{
-   if(c.press?.id!==e.pointerId)return;
-   c.press=null;if(button.hasPointerCapture(e.pointerId))button.releasePointerCapture(e.pointerId);
-  };
   button.addEventListener('pointerup',e=>{
    if(c.press?.id!==e.pointerId)return;
-   const p=c.press;cancel(e);e.preventDefault();c.suppressUntil=performance.now()+700;
+   const p=c.press;c.cancel();e.preventDefault();
    const r=button.getBoundingClientRect();
-   if(!button.disabled&&!button.hidden&&p.action===c.action&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<=18&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)c.action?.();
+   if(!document.hidden&&!busy&&!button.disabled&&!button.hidden&&p.action===c.action&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<=18&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)c.action?.();
   });
-  for(const name of ['pointercancel','lostpointercapture'])button.addEventListener(name,cancel);
+  for(const name of ['pointercancel','lostpointercapture'])button.addEventListener(name,e=>{if(c.press?.id===e.pointerId)c.cancel();});
   button.addEventListener('click',e=>{
-   if(button.disabled||button.hidden)return;
-   if(performance.now()<c.suppressUntil&&(e.detail>0||['touch','pen'].includes(e.pointerType))){e.preventDefault();return;}
+   if(document.hidden||busy||button.disabled||button.hidden)return;
+   if(c.suppressPointerClick&&(e.detail>0||['touch','pen','mouse'].includes(e.pointerType))){e.preventDefault();return;}
    c.action?.();
   });
  }
- // Keep the action stable while the same phase is re-rendered. A press that
- // outlives a state change must never execute the next phase's action.
+ // A press that outlives a state change must never execute the next phase.
  const key=currentMode()+'|'+(active()?.boxId??selected?.boxId??'')+'|'+text;
- if(c.key!==key){c.key=key;c.action=action;}
+ if(c.key!==key){c.cancel();c.key=key;c.action=action;}
+ if(hidden||busy)c.cancel();
  button.hidden=hidden;button.textContent=text;button.disabled=busy;
+}
+function clearInput(){
+ clearGesture();
+ for(const button of document.querySelectorAll('button'))controls.get(button)?.cancel();
+}
+async function refreshVisible(){
+ const epoch=++refreshEpoch;
+ if(document.hidden||busy)return;
+ try{const latest=await store.getView();if(epoch===refreshEpoch&&!document.hidden&&!busy){view=latest;sync();}}catch{}
 }
 function syncPanel(){
  if(!view||!scene)return;const mode=currentMode(),a=active(),vis=scene.inspect();
@@ -79,7 +89,7 @@ function sync(){if(!view||!scene)return;if(active())selected=null;else if(select
  const mode=currentMode(),id=active()?.boxId??selected?.boxId??'';
  scene.setMode(mode,view.shelf,id,active()?.stage==='revealed'?active().toy.catalogId:null);syncPanel();}
 async function act(type,id=active()?.boxId??selected?.boxId){
- if(busy||!id||!type)return;busy=true;uiError='';
+ if(document.hidden||busy||!id||!type)return;refreshEpoch++;busy=true;uiError='';
  try{play(type==='skip'?'reveal':type);syncPanel();view=await store[type](id);if(type==='leave'||type==='acquire'||type==='resume'){selected=null;zoom=1;}clearGesture();sync();}
  catch(e){console.warn('BOX_ACTION_FAILED',type,String(e?.message??e));uiError='Не удалось сохранить действие. Попробуй ещё раз.';try{view=await store.getView();}catch{}clearGesture();sync();}
  finally{busy=false;syncPanel();}
@@ -95,12 +105,12 @@ async function boot(){
  try{
   store=await openBlindBoxStore();view=await store.getView();scene=createBoxScene(canvas,status);sync();
   canvas.addEventListener('pointerdown',e=>{
-   if(busy||$('sheet').open)return;e.preventDefault();
-   if(pointer!==null){if(currentMode()==='revealed'&&touch2===null){touch2={id:e.pointerId,x:e.clientX,y:e.clientY,dist:Math.hypot(e.clientX-pointer.lx,e.clientY-pointer.ly),base:zoom};canvas.setPointerCapture(e.pointerId);}return;}
+   if(document.hidden||busy||$('sheet').open||e.button!==0)return;e.preventDefault();
+   if(pointer!==null){if(currentMode()==='revealed'&&touch2===null&&e.pointerId!==pointer.id){pointer.pinch=true;touch2={id:e.pointerId,x:e.clientX,y:e.clientY,dist:Math.hypot(e.clientX-pointer.lx,e.clientY-pointer.ly),base:zoom};canvas.setPointerCapture(e.pointerId);}return;}
    pointer={id:e.pointerId,x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,mode:currentMode(),p:0,pinch:false};canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove',e=>{
-   if(!pointer||busy)return;
+   if(document.hidden||!pointer||busy)return;
    if(touch2){if(e.pointerId===touch2.id){touch2.x=e.clientX;touch2.y=e.clientY;}else if(e.pointerId===pointer.id){pointer.lx=e.clientX;pointer.ly=e.clientY;}else return;
     pointer.pinch=true;if(touch2.dist>5){zoom=Math.max(.8,Math.min(1.5,touch2.base*Math.hypot(touch2.x-pointer.lx,touch2.y-pointer.ly)/touch2.dist));scene.setZoom(zoom);}return;}
    if(e.pointerId!==pointer.id||pointer.pinch)return;
@@ -110,6 +120,7 @@ async function boot(){
    pointer.lx=e.clientX;pointer.ly=e.clientY;
   });
   canvas.addEventListener('pointerup',e=>{
+   if(document.hidden){clearInput();return;}
    if(touch2&&e.pointerId===touch2.id){const id=touch2.id;touch2=null;releaseCanvas(id);return;}
    if(!pointer||e.pointerId!==pointer.id)return;const p=pointer,other=touch2?.id;pointer=null;touch2=null;
    releaseCanvas(p.id);releaseCanvas(other);
@@ -118,8 +129,8 @@ async function boot(){
    else{const type=completed(p.mode,p.p);if(type)act(type);else clearGesture();}
   });
   for(const type of ['pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(e.pointerId===pointer?.id||e.pointerId===touch2?.id)clearGesture();});
-  canvas.addEventListener('wheel',e=>{if(currentMode()==='revealed'){e.preventDefault();zoom=Math.max(.8,Math.min(1.5,zoom-e.deltaY*.001));scene.setZoom(zoom);}},{passive:false});
-  window.addEventListener('blur',clearGesture);document.addEventListener('visibilitychange',()=>{clearGesture();if(!document.hidden&&!busy)store.getView().then(v=>{view=v;sync();}).catch(()=>{});});
+  canvas.addEventListener('wheel',e=>{if(!document.hidden&&currentMode()==='revealed'){e.preventDefault();zoom=Math.max(.8,Math.min(1.5,zoom-e.deltaY*.001));scene.setZoom(zoom);}},{passive:false});
+  window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',()=>{refreshEpoch++;clearInput();if(!document.hidden)refreshVisible();});
   document.addEventListener('contextmenu',e=>e.preventDefault());
   $('sound').onclick=()=>{sound=!sound;$('sound').setAttribute('aria-pressed',String(sound));};
   $('odds').onclick=()=>showSheet('odds');$('owned').onclick=()=>showSheet('owned');$('sheet-close').onclick=()=>$('sheet').close();
