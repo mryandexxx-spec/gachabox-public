@@ -1,7 +1,13 @@
-import * as F from '../forest-box/core.mjs';
+import * as ForestFixture from '../forest-box/core.mjs';
+import * as ForestB from './forest-b.mjs';
+import {FIXTURE_RULESET,ECONOMY_RULESET,FIXTURE,rulesFor} from './economy.mjs';
+export {FIXTURE};
 import {initialRoom,validateRoom,roomTransition,roomView} from './room.mjs';
-export const SCHEMA=1, RULESET='i1-fixture-v1', MAX_SAVE_BYTES=4*1024*1024, MAX_RECORDS=5000;
-export const FIXTURE=Object.freeze({coins:20,tokens:8,boxCost:3,clawCost:1,rewardCoins:5,rewardTokens:2});
+export const SCHEMA=1, RULESET=FIXTURE_RULESET, MAX_SAVE_BYTES=4*1024*1024, MAX_RECORDS=5000;
+// One implementation, two immutable versioned rulesets; default exports
+// deliberately keep the admitted fixture API and its exact save contract.
+function createCore(RULESET){
+ const rules=rulesFor(RULESET),economic=RULESET===ECONOMY_RULESET,F=economic?ForestB:ForestFixture;
 const fail=code=>{throw Error(code)},ok=(v,c)=>{if(!v)fail(c)};
 const keys=(o,k)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===k.length&&k.every(x=>Object.hasOwn(o,x));
 const int=v=>Number.isSafeInteger(v)&&v>=0;
@@ -37,14 +43,15 @@ function expectedSources(s){
  for(const a of s.attempts)for(const p of a.captures)map.set('claw:'+a.id+':'+p.bodyId,p.catalogId);
  return map;
 }
-export function validateState(s){
- ok(keys(s,['schema','ruleset','profileId','revision','wallet','box','inventory','layout','attempts','rewardClaims','unlocks','progress','discovered','receipts'])&&s.schema===SCHEMA&&s.ruleset===RULESET&&profile(s.profileId)&&int(s.revision),'INVALID_STATE');
+function validateState(s){
+ ok(keys(s,['schema','ruleset','profileId','revision','wallet','box','inventory','layout','attempts','rewardClaims','unlocks','progress','discovered','receipts',...(economic?['oddsVersion']:[])])&&s.schema===SCHEMA&&s.ruleset===RULESET&&profile(s.profileId)&&int(s.revision),'INVALID_STATE');
+ if(economic)ok(s.oddsVersion===rules.oddsVersion,'ODDS_VERSION');
  ok(keys(s.wallet,['coins','tokens'])&&int(s.wallet.coins)&&int(s.wallet.tokens),'INVALID_WALLET');
  ok(arr(s.inventory)&&arr(s.attempts)&&arr(s.receipts)&&arr(s.discovered)&&arr(s.rewardClaims),'STATE_LIMIT');
  ok(s.receipts.length<=s.revision,'INVALID_REVISION');
  F.validateSession(s.box);ok(s.box.sessionId==='forest-'+s.profileId&&s.box.boxes.length<=MAX_RECORDS,'BOX_PROFILE');
  ok(eq(s.unlocks,[F.SERIES_ID])&&eq(s.progress,{level:1,xp:0}),'INVALID_FIXTURE_PROGRESS');
- ok(s.rewardClaims.length<=1&&s.rewardClaims.every(x=>x==='i1-fixture-credit'),'INVALID_CLAIMS');
+ ok(economic?s.rewardClaims.length===0:s.rewardClaims.length<=1&&s.rewardClaims.every(x=>x==='i1-fixture-credit'),'INVALID_CLAIMS');
  let pending=0,spent=0;const captured=new Set();
  for(const [n,a] of s.attempts.entries()){
   ok(keys(a,['id','generation','stock','captures','status'])&&a.id===attemptId(s,n+1)&&name(a.generation)&&['pending','finished','abandoned','refunded','interrupted'].includes(a.status),'INVALID_ATTEMPT');
@@ -57,8 +64,8 @@ export function validateState(s){
  }
  ok(pending<=1,'MULTIPLE_PENDING');
  const acquired=s.box.boxes.filter(b=>b.stage!=='shelf').length;
- const credit=s.rewardClaims.length;
- ok(s.wallet.coins===FIXTURE.coins+credit*FIXTURE.rewardCoins-acquired*FIXTURE.boxCost&&s.wallet.tokens===FIXTURE.tokens+credit*FIXTURE.rewardTokens-spent*FIXTURE.clawCost,'WALLET_CONSERVATION');
+ const credit=s.rewardClaims.length,creditCoins=economic?0:rules.rewardCoins,creditTokens=economic?0:rules.rewardTokens;
+ ok(s.wallet.coins===rules.coins+credit*creditCoins-acquired*rules.boxCost&&s.wallet.tokens===rules.tokens+credit*creditTokens-spent*rules.clawCost,'WALLET_CONSERVATION');
  const sources=expectedSources(s),seen=new Set(),discovered=new Set();
  ok(sources.size===s.inventory.length,'INVENTORY_CONSERVATION');
  for(const [n,i] of s.inventory.entries()){
@@ -74,9 +81,10 @@ export function validateState(s){
  for(const r of s.receipts){ok(keys(r,['id','fingerprint'])&&name(r.id)&&!ids.has(r.id)&&typeof r.fingerprint==='string'&&r.fingerprint.length<=16384,'INVALID_RECEIPT');ids.add(r.id);let c;try{c=JSON.parse(r.fingerprint)}catch{fail('INVALID_RECEIPT')}ok(c&&typeof c.type==='string'&&canonical(c)===r.fingerprint,'INVALID_RECEIPT')}
  return s;
 }
-export function newGame({profileId='game-'+globalThis.crypto.randomUUID(),draw}={}){
+function newGame({profileId='game-'+globalThis.crypto.randomUUID(),draw}={}){
  ok(profile(profileId),'INVALID_PROFILE');
- const s={schema:SCHEMA,ruleset:RULESET,profileId,revision:0,wallet:{coins:FIXTURE.coins,tokens:FIXTURE.tokens},box:F.newSession(draw,()=> 'forest-'+profileId),inventory:[],layout:null,attempts:[],rewardClaims:[],unlocks:[F.SERIES_ID],progress:{level:1,xp:0},discovered:[],receipts:[]};
+ const s={schema:SCHEMA,ruleset:RULESET,profileId,revision:0,wallet:{coins:rules.coins,tokens:rules.tokens},box:F.newSession(draw,()=> 'forest-'+profileId),inventory:[],layout:null,attempts:[],rewardClaims:[],unlocks:[F.SERIES_ID],progress:{level:1,xp:0},discovered:[],receipts:[]};
+ if(economic)s.oddsVersion=rules.oddsVersion;
  s.layout=initialRoom(s);return validateState(s);
 }
 function grant(s,catalogId,provenance){
@@ -88,7 +96,7 @@ function boxCommand(s,c,draw){
  ok(keys(c,['type','action','boxId']),'INVALID_COMMAND');
  const next=F.transition(s.box,{type:c.action,boxId:c.boxId},draw);
  if(next===s.box)return;
- if(c.action==='acquire')debit(s,'coins',FIXTURE.boxCost);
+ if(c.action==='acquire')debit(s,'coins',rules.boxCost);
  s.box=next;
  const existing=new Set(s.inventory.filter(i=>i.provenance.kind==='box').map(i=>i.provenance.boxId));
  for(const b of F.publicView(next).collection)if(!existing.has(b.sourceBoxId))grant(s,b.catalogId,{kind:'box',boxId:b.sourceBoxId});
@@ -99,7 +107,7 @@ function transition(s,c,draw){
  case 'box':boxCommand(s,c,draw);break;
  case 'start':{
   ok(keys(c,['type','generation','stock'])&&name(c.generation),'INVALID_COMMAND');validateStock(c.stock);ok(!active(s),'ATTEMPT_ACTIVE');
-  debit(s,'tokens',FIXTURE.clawCost);
+  debit(s,'tokens',rules.clawCost);
   s.attempts.push({id:attemptId(s,s.attempts.length+1),generation:c.generation,stock:clone(c.stock),captures:[],status:'pending'});break;
  }
  case 'capture':{
@@ -118,18 +126,18 @@ function transition(s,c,draw){
   const target=c.mode==='finished'?'finished':c.mode==='abandoned'?'abandoned':a.captures.length?'interrupted':'refunded';
   ok(c.mode!=='abandoned'||c.confirmed,'CONFIRM_ABANDON');ok(c.mode!=='failed-start'||!a.captures.length,'FAILED_START_HAS_CAPTURE');
   if(a.status!=='pending'){ok(a.status===target,'ATTEMPT_TERMINAL');break}
-  a.status=target;if(target==='refunded')s.wallet.tokens+=FIXTURE.clawCost;break;
+  a.status=target;if(target==='refunded')s.wallet.tokens+=rules.clawCost;break;
  }
  case 'room':{
   ok(keys(c,['type','layoutRevision','command'])&&c.layoutRevision===s.layout.revision,'STALE_LAYOUT');
   s.layout=roomTransition(s,c.command);break;
  }
  case 'fixture-credit':
-  ok(keys(c,['type']),'INVALID_COMMAND');if(!s.rewardClaims.length){s.rewardClaims.push('i1-fixture-credit');s.wallet.coins+=FIXTURE.rewardCoins;s.wallet.tokens+=FIXTURE.rewardTokens}break;
+  ok(!economic&&keys(c,['type']),'INVALID_COMMAND');if(!s.rewardClaims.length){s.rewardClaims.push('i1-fixture-credit');s.wallet.coins+=rules.rewardCoins;s.wallet.tokens+=rules.rewardTokens}break;
  default:fail('INVALID_COMMAND');
  }
 }
-export function applyCommand(s,request,{draw}={}){
+function applyCommand(s,request,{draw}={}){
  validateState(s);
  ok(keys(request,['profileId','expectedRevision','id','command'])&&request.profileId===s.profileId&&int(request.expectedRevision)&&name(request.id)&&request.command&&typeof request.command.type==='string','INVALID_REQUEST');
  const fingerprint=canonical(request.command);ok(fingerprint.length<=16384,'COMMAND_LIMIT');
@@ -141,20 +149,31 @@ export function applyCommand(s,request,{draw}={}){
  next.receipts.push({id:request.id,fingerprint});
  encodeSave(next);return next;
 }
-export function playerView(s){
+function playerView(s){
  validateState(s);
  const box=F.publicView(s.box);
  const byBox=new Map(s.inventory.filter(i=>i.provenance.kind==='box').map(i=>[i.provenance.boxId,i.instanceId]));
  const toy=t=>({...t,instanceId:byBox.get(t.sourceBoxId)});
- return {schema:SCHEMA,ruleset:RULESET,profileId:s.profileId,revision:s.revision,wallet:clone(s.wallet),
+ return {schema:SCHEMA,ruleset:RULESET,...(economic?{oddsVersion:rules.oddsVersion}:{}),profileId:s.profileId,revision:s.revision,wallet:clone(s.wallet),
  box:{...box,collection:box.collection.map(toy),active:box.active?.toy?{...box.active,toy:toy(box.active.toy)}:box.active},inventory:clone(s.inventory),
  room:roomView(s),unlocks:clone(s.unlocks),progress:clone(s.progress),discovered:clone(s.discovered),
  pending:active(s)?clone(active(s)):null};
 }
-export function encodeSave(s){validateState(s);const v=JSON.stringify({format:'gachabox-save',version:1,state:s});ok(size(v)<=MAX_SAVE_BYTES,'SAVE_LIMIT');return v}
-export function decodeSave(v){
+function encodeSave(s){validateState(s);const v=JSON.stringify({format:'gachabox-save',version:1,state:s});ok(size(v)<=MAX_SAVE_BYTES,'SAVE_LIMIT');return v}
+function decodeSave(v){
  ok(typeof v==='string'&&v.length<=MAX_SAVE_BYTES&&size(v)<=MAX_SAVE_BYTES,'INVALID_SAVE_SIZE');
  let envelope;try{envelope=JSON.parse(v)}catch{fail('INVALID_SAVE_JSON')}
  ok(keys(envelope,['format','version','state'])&&envelope.format==='gachabox-save'&&envelope.version===1,'UNSUPPORTED_SAVE');
+ if(economic&&envelope.state?.ruleset!==RULESET)fail('RULESET_MISMATCH');
  return validateState(envelope.state);
+}
+
+ return Object.freeze({newGame,validateState,applyCommand,playerView,encodeSave,decodeSave});
+}
+const fixtureCore=createCore(FIXTURE_RULESET),economyCore=createCore(ECONOMY_RULESET);
+export const {newGame,validateState,applyCommand,playerView,encodeSave,decodeSave}=fixtureCore;
+export function gameCoreForRuleset(ruleset){
+ if(ruleset===FIXTURE_RULESET)return fixtureCore;
+ if(ruleset===ECONOMY_RULESET)return economyCore;
+ throw Error('RULESET_MISMATCH');
 }

@@ -14,7 +14,7 @@ function boxApp(s){
  s=once(s,"import {openForestBoxStore} from './core.mjs';","import {openIntegratedBoxStore} from '../game-ui/box-binding.mjs';");
  return once(s,"openStore:openForestBoxStore","openStore:openIntegratedBoxStore");
 }
-function boxCore(s){
+function boxCore(s,{boxCost=3}={}){
  s="import {registerScene,ready,failure,isLeaving} from '../../game-ui/lifecycle.mjs';\n"+s;
  s=once(s,"refreshEpoch=0;","refreshEpoch=0,closed=false;");
  s=once(s,"function status(){if(view&&scene)","function status(){if(!closed&&view&&scene)");
@@ -27,8 +27,8 @@ function boxCore(s){
  s=once(s,"catch(e){console.warn('BOX_ACTION_FAILED'","catch(e){if(closed)return;console.warn('BOX_ACTION_FAILED'");
  s=once(s,"uiError='Не удалось сохранить действие. Попробуй ещё раз.';","uiError=e?.message==='INSUFFICIENT_FUNDS'?'Не хватает монет.':'Не удалось сохранить действие. Попробуй ещё раз.';");
  s=once(s,"catch{}clearGesture();sync();}\n finally{busy=false;syncPanel();}","catch{}if(!closed){clearGesture();sync();}}\n finally{busy=false;if(!closed)syncPanel();}");
- s=once(s,"В лаборатории покупка бесплатна.","Цена: 3 монетки.");
- s=once(s,"inspect:'Взять коробочку'","inspect:'Купить · 3 монетки'");
+ s=once(s,"В лаборатории покупка бесплатна.",boxCost===3?"Цена: 3 монетки.":"Цена: "+boxCost+" монет.");
+ s=once(s,"inspect:'Взять коробочку'","inspect:'Купить · "+boxCost+(boxCost===3?" монетки'":" монет'"));
  s=once(s,"kind==='odds'?'Шансы серии':'Мои игрушки'","kind==='odds'?'Шансы серии':'Игрушки из коробочек'");
  s=once(s,"store=await openStore();view=await store.getView();scene=createScene(canvas,status);sync();","store=await openStore();if(isLeaving())return;view=await store.getView();if(isLeaving())return;scene=createScene(canvas,status);registerScene({canLeave:()=>!busy,stop:()=>{closed=true;refreshEpoch++;clearInput();scene.dispose();store.close();ctx?.close().catch(()=>{})}});sync();");
  s=once(s,"document.body.dataset.ready='true';","ready();");
@@ -74,9 +74,14 @@ const routes=[['index.html','✦','Бутик'],['claw.html','✧','Автома
 export function chrome(current){
  return '<div class="game-chrome"><div class="game-wallet" aria-label="Игровой кошелёк"><span><i></i><b id="game-coins">—</b> монет</span><span><i class="token"></i><b id="game-tokens">—</b> жетонов</span><span><i class="toy"></i><b id="game-count">—</b> игрушек</span></div><nav id="game-nav" aria-label="Локации">'+routes.map(([path,icon,label])=>'<button type="button" disabled data-game-route="'+path+'"'+(path===current?' aria-current="page"':'')+'><span aria-hidden="true">'+icon+'</span>'+label+'</button>').join('')+'</nav><p id="game-notice" role="status" hidden></p></div>';
 }
-export function pageHTML(s,page){
+export function pageHTML(s,page,{economy=false}={}){
  const file=page==='claw'?'claw.html':page==='boxes'?'boxes.html':page==='room'?'room.html':'index.html';
- if(page==='hub')return once(once(s,'<body>','<body data-game-page="hub">'),'<!-- GAME_CHROME -->',chrome(file));
+ if(page==='hub'){
+  if(economy){
+   s=once(s,'<h2>Подарок</h2><p>Пробный подарок: 5 монет и 2 жетона, один раз. Настоящий баланс ещё не утверждён.</p><button id="gift" disabled>Получить подарок</button>','<h2>Экономика B · I3</h2><p>Старт: 50 монет и 10 жетонов. Коробочка — 10, захват — 1. Ежедневные подарки, обмен, уровни и бесплатные мини-игры подключаются на следующих этапах. Это отдельная тестовая версия, не релиз.</p><button id="gift" disabled hidden>Подарок</button>');
+  }
+  return once(once(s,'<body>','<body data-game-page="hub">'),'<!-- GAME_CHROME -->',chrome(file));
+ }
  s=once(s,'<body>','<body data-game-page="'+page+'">');
  if(page==='claw'){
   s=once(s,'<nav aria-label="Лаборатории"><a href="../forest-boxes/">Коробочки</a><a href="../room-blue/">Галерея</a><span id="build">T3.2</span></nav>','');
@@ -96,6 +101,7 @@ export function pageHTML(s,page){
   s=once(s,'href="./style.css"','href="./box.css"');
   s=once(s,'src="./app.js"','src="./boxes.js"');
   s=once(s,'assets/toys/NOTICE.txt','assets/NOTICE.txt');
+  if(economy)s=once(s,'Пробные шансы · не релизный баланс.','Утверждённые шансы B · тестовая версия экономики.');
  }else{
   s=once(s,'GACHABOX · COLLECTION ROOM','GACHABOX · ЛИЧНОЕ ПРОСТРАНСТВО');
   s=once(s,'<a href="../forest-boxes/">Коробки</a>','');

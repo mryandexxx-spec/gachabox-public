@@ -1,0 +1,81 @@
+name: GACHA-06 I3 approved economy qualification
+on:
+  pull_request:
+    paths:
+      - 'game-core/economy.mjs'
+      - 'game-core/forest-b.mjs'
+      - 'game-core/economy.test.mjs'
+      - 'game-core/state.mjs'
+      - 'game-core/store.mjs'
+      - 'game-ui/**'
+      - '.github/workflows/game-i3.yml'
+permissions:
+  contents: read
+concurrency:
+  group: game-i3-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      I3_HEAD: ${{ github.event.pull_request.head.sha }}
+      GACHA_BUILD: i3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Exact approved ticket distribution and conservation
+        run: node --test game-core/economy.test.mjs
+      - run: npm ci --no-audit --no-fund
+      - name: Build separate economy preview
+        run: node game-ui/build.mjs
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Actual B economy and legacy save isolation
+        run: node game-ui/economy-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: game-i3-proof
+          path: game-i3-proof/
+          retention-days: 3
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: game-i3-preview
+          path: game-i3-dist/
+          retention-days: 3
+  publish:
+    needs: qualify
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/gacha-06-i3-economy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: game-i3-preview
+          path: ${{ runner.temp }}/game-i3-preview
+      - name: Publish only separate I3 preview
+        env:
+          I3_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test -f .gachabox-preview
+          test -f "$RUNNER_TEMP/game-i3-preview/index.html"
+          node -e 'const fs=require("fs"),crypto=require("crypto"),d=process.env.RUNNER_TEMP+"/game-i3-preview",m=require(d+"/build-meta.json");if(m.head!==process.env.I3_HEAD||m.stage!=="GACHA-06-I3"||m.ruleset!=="economy-b-v1"||m.oddsVersion!=="forest-secrets-b-v1"||m.assetBindings.length!==12||m.acceptedArtHead!=="e3a0b608f1dc58c6d40d7073a2625a1c4af3e5fb")process.exit(1);for(const a of m.assetBindings)if(crypto.createHash("sha256").update(fs.readFileSync(d+"/"+a.file)).digest("hex")!==a.sha256)process.exit(1)'
+          git rm -rf --ignore-unmatch game-i3
+          mkdir -p game-i3
+          cp -a "$RUNNER_TEMP/game-i3-preview/." game-i3/
+          git add -A -- game-i3
+          if git diff --cached --name-only | grep -v '^game-i3/'; then exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --cached --quiet; then git commit -m "approved economy B I3 preview: $I3_HEAD"; git push origin HEAD:gh-pages; fi

@@ -1,6 +1,13 @@
-import {newGame,validateState,applyCommand,playerView,encodeSave,decodeSave} from './state.mjs';
+import {gameCoreForRuleset} from './state.mjs';
+import {FIXTURE_RULESET,ECONOMY_RULESET} from './economy.mjs';
 // Fixture namespace is deliberately not the eventual release namespace.
 export const DB_NAME='gachabox-game-i1-fixture-v1';
+export const ECONOMY_DB_NAME='gachabox-game-economy-b-v1';
+export function rulesetForDatabase(name){
+ if(name===DB_NAME||typeof name==='string'&&/^gachabox-game-i1-test-[a-zA-Z0-9-]{1,100}$/.test(name))return FIXTURE_RULESET;
+ if(name===ECONOMY_DB_NAME||typeof name==='string'&&/^gachabox-game-i3-test-[a-zA-Z0-9-]{1,100}$/.test(name))return ECONOMY_RULESET;
+ throw Error('UNSAFE_DB_NAME');
+}
 const STORE='game',KEY='active',RECOVERY='recovery';
 function open(name){
  return new Promise((resolve,reject)=>{
@@ -25,7 +32,7 @@ function atomic(db,mode,fn,key=KEY){
 }
 export async function openGameStore({databaseName=DB_NAME,fixtureOptions={}}={}){
  // No production path accepts arbitrary lab DB names, even through diagnostics.
- if(databaseName!==DB_NAME&&!/^gachabox-game-i1-test-[a-zA-Z0-9-]{1,100}$/.test(databaseName))throw Error('UNSAFE_DB_NAME');
+ const {newGame,validateState,applyCommand,playerView,encodeSave,decodeSave}=gameCoreForRuleset(rulesetForDatabase(databaseName));
  const db=await open(databaseName);let closed=false;
  const run=(mode,fn,key)=>closed?Promise.reject(Error('DB_CLOSED')):atomic(db,mode,fn,key);
  const ensure=raw=>raw===undefined?newGame(fixtureOptions):validateState(raw);
