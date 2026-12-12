@@ -1,0 +1,37 @@
+name: Room R4 exact published first-paint gate
+on:
+  pull_request:
+    paths:
+      - 'qualification/room-r4/**'
+      - '.github/workflows/room-r4.yml'
+permissions:
+  contents: read
+concurrency:
+  group: room-r4-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  first-paint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Fetch exact previously qualified candidate
+        run: |
+          git fetch origin 8e06a55c26e9a6fda11ff31fd3ab5468d0474477 1c3aca2427fdbcaeab9e29149907a61a4e69fc14
+          test "$(git rev-parse 8e06a55c26e9a6fda11ff31fd3ab5468d0474477^{tree})" = "0d4992cc47f0f4a014627624295bf6813dfc1559"
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Actual composited pixels before and after scene navigation
+        run: node qualification/room-r4/first-paint.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r4-first-paint-proof
+          path: r4-proof/
+          retention-days: 3
+          if-no-files-found: ignore
