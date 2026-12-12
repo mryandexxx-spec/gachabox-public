@@ -1,0 +1,83 @@
+name: Forest claw integration
+on:
+  pull_request:
+    paths:
+      - 'forest-claw/**'
+      - '.github/workflows/forest-claw.yml'
+      - 'src/lab/rig.mjs'
+      - 'src/lab/art.mjs'
+      - 'src/lab/joystick.mjs'
+      - 'src/lab/sound.mjs'
+      - 'toy-series/recipes-v2.mjs'
+      - 'toy-series/catalog.mjs'
+      - 'toy-factory/factory.mjs'
+      - 'package*.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: forest-claw-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      FOREST_CLAW_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci --no-audit --no-fund
+      - name: Real fixed-profile compound physics and conservation
+        run: node --test forest-claw/physics.test.mjs
+      - name: Exact admitted GLBs and visual-to-physics bindings
+        run: node forest-claw/build.mjs
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Real browser toy captures and manual joystick
+        run: node forest-claw/browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: forest-claw-proof
+          path: forest-claw-proof/
+          retention-days: 3
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forest-claw-preview
+          path: forest-claw-dist/
+          retention-days: 3
+  publish:
+    needs: qualify
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/gacha-04-t3-forest-claw'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: forest-claw-preview
+          path: ${{ runner.temp }}/forest-claw-preview
+      - name: Publish only forest-claw subtree
+        env:
+          FOREST_CLAW_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test -f .gachabox-preview
+          test -f "$RUNNER_TEMP/forest-claw-preview/index.html"
+          test -f "$RUNNER_TEMP/forest-claw-preview/licenses/ORIGINAL-ASSETS.txt"
+          node -e 'const fs=require("fs"),crypto=require("crypto"),d=process.env.RUNNER_TEMP+"/forest-claw-preview",m=require(d+"/build-meta.json");if(m.head!==process.env.FOREST_CLAW_HEAD||m.acceptedArtHead!=="e3a0b608f1dc58c6d40d7073a2625a1c4af3e5fb"||crypto.createHash("sha256").update(fs.readFileSync(d+"/manifest.json")).digest("hex")!==m.manifestSha256)process.exit(1)'
+          git rm -rf --ignore-unmatch forest-claw
+          mkdir -p forest-claw
+          cp -a "$RUNNER_TEMP/forest-claw-preview/." forest-claw/
+          git add -A -- forest-claw
+          if git diff --cached --name-only | grep -v '^forest-claw/'; then exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --cached --quiet; then git commit -m "forest claw preview: $FOREST_CLAW_HEAD"; git push origin HEAD:gh-pages; fi

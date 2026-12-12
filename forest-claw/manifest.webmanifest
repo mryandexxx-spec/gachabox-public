@@ -1,0 +1,19 @@
+{
+  "name": "GachaBox · Forest Claw Lab",
+  "short_name": "GachaBox",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8efe5",
+  "theme_color": "#f8efe5",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
