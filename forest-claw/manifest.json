@@ -1,0 +1,52 @@
+{
+  "scope": "trial-physical-claw-only",
+  "acceptedArtHead": "e3a0b608f1dc58c6d40d7073a2625a1c4af3e5fb",
+  "profileHash": "8a485240ac2af665226e0bb43fce66247580da73f21318ab4b56166b989c2a9f",
+  "bindings": [
+    {
+      "id": "owl",
+      "catalogId": "forest-owl",
+      "version": 2,
+      "file": "assets/models/owl/v2.glb",
+      "sha256": "60197d0da132d85fb4f45fbf327f450b63021e829aa31d112f7f19a45b3227f4",
+      "bytes": 516716,
+      "triangles": 14396,
+      "height": 0.54,
+      "density": 0.85,
+      "hulls": [
+        64,
+        39
+      ],
+      "sourceCenter": [
+        0,
+        0.7950000166893005,
+        0.03330183029174805
+      ],
+      "sourceHeight": 1.590000033378601,
+      "receiverEnvelopeVertices": 142
+    },
+    {
+      "id": "mushroom-postman",
+      "catalogId": "forest-mushroom-postman",
+      "version": 2,
+      "file": "assets/models/mushroom-postman/v2.glb",
+      "sha256": "eff720257babd21977be71c8d36004bcb19372d38808151c0a4a32ecedb25707",
+      "bytes": 703212,
+      "triangles": 19868,
+      "height": 0.5,
+      "density": 1.2,
+      "hulls": [
+        63,
+        52,
+        57
+      ],
+      "sourceCenter": [
+        0,
+        0.8149999976158142,
+        -0.0353703647851944
+      ],
+      "sourceHeight": 1.6299999952316284,
+      "receiverEnvelopeVertices": 144
+    }
+  ]
+}
