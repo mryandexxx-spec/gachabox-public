@@ -65,6 +65,36 @@ async function mutate(command){
  catch(e){if(closed)return;error=message(e);clearDraft();try{state=await store.getState();stale=false;}catch(problem){quarantine(problem);}}
  finally{if(!closed){busy=false;sync();}}
 }
+// Reuse the admitted B2 physical press/release pattern. A touch following
+// a canvas drag may have no compatibility click; pointerup owns activation.
+// The press's state identity prevents delayed activation after a draft/mode change.
+const presses=new WeakMap();
+const actionIdentity=()=>JSON.stringify([mode,inspection,draft,state.layout?.revision,state.owned.source?.sessionId,state.owned.source?.revision,stale,$('album-sheet').open,$('backup-sheet').open]);
+function bindAction(button,action){
+ const c={press:null,suppressPointerClick:false};presses.set(button,c);button.onclick=null;
+ const enabled=()=>!document.hidden&&!busy&&!button.disabled&&!button.hidden&&button.isConnected&&button.getClientRects().length>0;
+ c.cancel=()=>{const p=c.press;c.press=null;if(p){c.suppressPointerClick=true;if(button.hasPointerCapture(p.id))button.releasePointerCapture(p.id);}};
+ button.addEventListener('pointerdown',e=>{
+  if(e.button!==0||c.press)return;
+  c.suppressPointerClick=true;
+  if(!enabled())return;
+  if(e.pointerType==='touch'||e.pointerType==='pen')e.preventDefault();
+  c.press={id:e.pointerId,x:e.clientX,y:e.clientY,key:actionIdentity()};
+  button.setPointerCapture(e.pointerId);
+ });
+ button.addEventListener('pointerup',e=>{
+  if(c.press?.id!==e.pointerId)return;const p=c.press;c.cancel();e.preventDefault();
+  const r=button.getBoundingClientRect();
+  if(enabled()&&p.key===actionIdentity()&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<=18&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)action();
+ });
+ for(const type of ['pointercancel','lostpointercapture'])button.addEventListener(type,e=>{if(c.press?.id===e.pointerId)c.cancel();});
+ button.addEventListener('click',e=>{
+  if(!enabled())return;
+  if(c.suppressPointerClick&&(e.detail>0||['touch','pen','mouse'].includes(e.pointerType))){e.preventDefault();return;}
+  action();
+ });
+}
+function clearPresses(){for(const b of document.querySelectorAll('button'))presses.get(b)?.cancel();}
 function renderAlbum(){
  const a=albumView(state.owned,state.layout),root=$('cards');root.replaceChildren();$('album-summary').textContent=a.unique+' из '+a.totalTypes+' видов · '+a.totalCopies+' экземпляров';
  for(const c of a.cards){
@@ -75,7 +105,7 @@ function renderAlbum(){
    for(const [i,t] of c.copies.entries()){
     const row=el('div','copy-row');row.append(el('span',null,'№'+(i+1)+' · '+(t.placed?'На полке':'В хранении')));
     const actions=el('div','copy-actions'),place=el('button',null,t.placed?'Переместить':'Разместить'),see=el('button',null,'Осмотр');
-    place.dataset.place=t.instanceId;see.dataset.inspect=t.instanceId;place.onclick=()=>{$('album-sheet').close();startDraft(t.instanceId);};see.onclick=()=>{$('album-sheet').close();inspect(t.instanceId);};actions.append(place,see);row.append(actions);card.append(row);
+    place.dataset.place=t.instanceId;see.dataset.inspect=t.instanceId;bindAction(place,()=>{$('album-sheet').close();startDraft(t.instanceId);});bindAction(see,()=>{$('album-sheet').close();inspect(t.instanceId);});actions.append(place,see);row.append(actions);card.append(row);
    }
   }root.append(card);
  }
@@ -107,13 +137,14 @@ function install(){
  });
  for(const type of ['pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(drag?.id===e.pointerId){const old=drag.previous;cancelDrag();if(draft)updateDraft(old);}if(pointer?.id===e.pointerId)pointer=null;});
  document.addEventListener('contextmenu',e=>e.preventDefault());
- const suspend=()=>{epoch++;if(draft){clearDraft();sync();}else cancelDrag();};
+ const suspend=()=>{epoch++;clearPresses();if(draft){clearDraft();sync();}else cancelDrag();};
  document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();else refresh();});window.addEventListener('blur',suspend);window.addEventListener('focus',refresh);
  window.addEventListener('pagehide',e=>{suspend();if(e.persisted)return;closed=true;view?.dispose();store?.close();});window.addEventListener('pageshow',e=>{if(e.persisted)refresh();});
  $('backup').onclick=()=>{$('backup-status').textContent='';$('backup-sheet').showModal();};$('backup-close').onclick=()=>$('backup-sheet').close();
  $('export-layout').onclick=async()=>{try{download(await store.exportLayout(),'gachabox-gallery-layout.json');$('backup-status').textContent='Расстановка экспортирована.';}catch(e){$('backup-status').textContent=message(e);}};
  $('recover-layout').onclick=async()=>{try{const json=await store.exportRecovery();if(json===null)throw Error('NO_LAYOUT');download(json,'gachabox-gallery-recovery.json');$('backup-status').textContent='Копия сохранённой расстановки.';}catch(e){$('backup-status').textContent=message(e);}};
  $('import-layout').onclick=()=>$('import-file').click();$('import-file').onchange=async()=>{const f=$('import-file').files?.[0];if(!f||busy)return;busy=true;epoch++;try{if(f.size>100000)throw Error('INVALID_LAYOUT_JSON');state=await store.restoreEmpty(await f.text());stale=false;error='';clearDraft();inspection=null;mode='browse';view.setFocus('overview');sync();$('backup-status').textContent='Расстановка восстановлена.';}catch(e){$('backup-status').textContent=message(e);}finally{busy=false;$('import-file').value='';sync();}};
+ for(const b of document.querySelectorAll('button')){const action=b.onclick;if(typeof action==='function')bindAction(b,()=>action.call(b));}
 }
 async function boot(){
  try{store=await openRoomStore();view=createGalleryView(canvas,status);install();try{state=await store.getState();}catch(e){quarantine(e);}sync();document.body.dataset.ready='true';

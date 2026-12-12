@@ -40,6 +40,7 @@ async function storage(browser,name){
 }
 async function visual(browser,name){
  const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true,isMobile:true,acceptDownloads:true});const page=await ctx.newPage(),errors=[],requests=[];page.on('pageerror',e=>errors.push(String(e)));page.on('request',r=>requests.push(r.url()));
+ await page.addInitScript(()=>{window.roomInputTrace=[];for(const type of ['pointerdown','pointerup','pointercancel','lostpointercapture','click'])document.addEventListener(type,e=>{const target=e.target;window.roomInputTrace.push({type,id:target?.id||target?.tagName,pointer:e.pointerId??null,pointerType:e.pointerType??'',detail:e.detail??null});if(window.roomInputTrace.length>80)window.roomInputTrace.shift();},true);});
  const state=()=>page.evaluate(()=>window.galleryState());
  const ready=async()=>{await page.waitForFunction(()=>['true','error'].includes(document.body.dataset.ready),null,{timeout:30000});assert.equal(await page.locator('body').getAttribute('data-ready'),'true',await page.locator('#error').textContent());};
  const wait=fn=>page.waitForFunction(fn,null,{timeout:20000});
@@ -59,9 +60,9 @@ async function visual(browser,name){
   if(cdp){await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[end]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
   else{await page.mouse.move(start.x,start.y);await page.mouse.down();await page.mouse.move(end.x,end.y,{steps:5});await page.mouse.up();}
   s=await state();assert.ok(Math.abs(s.draft.x+.30)<.04&&Math.abs(s.draft.z-.02)<.04,JSON.stringify(s.draft));assert.equal(s.layout.placements.length,0);assert.equal(s.verdict.valid,true);await proof('draft');
-  await page.locator('#cancel').tap();assert.equal((await state()).draft,null);assert.equal((await state()).layout.placements.length,0);
+  await page.locator('#cancel').tap();await page.waitForFunction(()=>window.galleryState().draft===null,null,{timeout:2000});assert.equal((await state()).draft,null);assert.equal((await state()).layout.placements.length,0);
   await page.locator('#instance').selectOption(fox);await wait(()=>!window.galleryState().visual.settling);
-  const angle0=(await state()).draft.yaw;await page.locator('#rotate').tap();assert.ok((await state()).draft.yaw>angle0);await page.locator('#confirm').tap();await wait(()=>!window.galleryState().busy&&window.galleryState().layout.placements.length===1);
+  const angle0=(await state()).draft.yaw;await page.locator('#rotate').tap();assert.ok(Math.abs((await state()).draft.yaw-angle0-Math.PI/12)<1e-8,'one touch rotates exactly once');await page.locator('#confirm').tap();await wait(()=>!window.galleryState().busy&&window.galleryState().layout.placements.length===1);
   s=await state();const committed=s.layout.placements[0],rev=s.layout.revision,second=s.owned.items[1].instanceId;
   await page.locator('#instance').selectOption(second);await page.locator('#support').selectOption(committed.supportId);
   await page.locator('#pos-x').evaluate((e,v)=>{e.value=String(v);e.dispatchEvent(new Event('input',{bubbles:true}));},committed.x);
@@ -88,6 +89,6 @@ async function visual(browser,name){
   await page.setViewportSize({width:320,height:568});assert.ok(await fits());await page.locator('#arrange').tap();await page.locator('#instance').selectOption(fox);assert.ok(await fits());await page.locator('#cancel').tap();await page.locator('#editor-done').tap();
   assert.ok(requests.every(u=>u.startsWith(origin)||u.startsWith('blob:')||u.startsWith('data:')));assert.deepEqual(errors,[]);await cdp?.detach();await h.close();
   console.log('ROOM_VISUAL '+name+' PASS '+JSON.stringify({supportFit:s.supports,instances:s.owned.items.length,placed:s.layout.placements.length,triangles:s.visual.triangles,templates:s.visual.templates.length,geometries:s.visual.geometries,textures:s.visual.textures,zoom:name==='chromium'?'native CDP pinch':'synthetic wheel'}));
- }catch(e){console.log('ROOM_VISUAL_FAILURE '+name+' '+JSON.stringify({error:String(e),state:await state().catch(()=>null),errors}));await proof('failure').catch(()=>{});throw e;}finally{await ctx.close();}
+ }catch(e){console.log('ROOM_VISUAL_FAILURE '+name+' '+JSON.stringify({error:String(e),state:await state().catch(()=>null),inputTrace:await page.evaluate(()=>window.roomInputTrace).catch(()=>[]),errors}));await proof('failure').catch(()=>{});throw e;}finally{await ctx.close();}
 }
 try{for(const [name,type] of [['chromium',chromium],['webkit',webkit]]){const browser=await type.launch(name==='chromium'?{headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}:{headless:true});try{await storage(browser,name);await visual(browser,name);}finally{await browser.close();}}}finally{await new Promise(r=>server.close(r));}
