@@ -1,0 +1,77 @@
+name: Blue boutique visual qualification
+on:
+  pull_request:
+    paths:
+      - 'theme-blue/**'
+      - '.github/workflows/blue.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: blue-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      BLUE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Color-only and contrast gates
+        run: node --test theme-blue/palette.test.mjs
+      - run: npm ci --no-audit --no-fund
+      - name: Exact source and asset verification, two themed builds
+        run: node theme-blue/build.mjs
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Actual visual comparisons and affected interaction smoke
+        run: node theme-blue/browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blue-proof
+          path: blue-proof/
+          retention-days: 3
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blue-preview
+          path: blue-dist/
+          retention-days: 3
+  publish:
+    needs: qualify
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/gachabox-blue-01'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: blue-preview
+          path: ${{ runner.temp }}/blue-preview
+      - name: Publish only blue comparison variants
+        env:
+          BLUE_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test -f .gachabox-preview
+          node -e 'const fs=require("fs"),crypto=require("crypto"),d=process.env.RUNNER_TEMP+"/blue-preview";for(const v of ["room-blue","claw-blue"]){const dir=d+"/"+v,m=require(dir+"/build-meta.json");if(m.head!==process.env.BLUE_HEAD||m.stage!=="BLUE-01"||m.variant!==v||m.theme!=="powder-blue-boutique"||m.assetBindings.length!==(v==="room-blue"?12:2)||fs.existsSync(dir+"/harness.js"))process.exit(1);for(const a of m.assetBindings)if(crypto.createHash("sha256").update(fs.readFileSync(dir+"/"+a.file)).digest("hex")!==a.sha256)process.exit(1)}'
+          for v in room-blue claw-blue; do
+            git rm -rf --ignore-unmatch "$v"
+            mkdir -p "$v"
+            cp -a "$RUNNER_TEMP/blue-preview/$v/." "$v/"
+            git add -A -- "$v"
+          done
+          if git diff --cached --name-only | grep -vE '^(room-blue|claw-blue)/'; then exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --cached --quiet; then git commit -m "blue boutique previews: $BLUE_HEAD"; git push origin HEAD:gh-pages; fi
