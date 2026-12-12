@@ -25,7 +25,7 @@ test('packed field has real toys and non-granting fillers; fixed aperture, raise
 });
 test('actual dense-field manual capture commits one receipt and genuine win items, no artificial award',async()=>{
  let proof=null;
- for(const seed of [7,17,31]){
+ for(const seed of [17,7,31]){
   const targets=[[.4,0],[.4,.48],[.4,-.48],[.98,0],[.04,0],[.98,.49],[.04,-.49]];
    // Separate real rig per first-attempt probe to preserve reproducible initial field.
    for(const [x,z] of targets){const q=createPackedRig(forest,seed);let s=G.newGame({profileId:PROFILE,draw:forestDraw()}),serial=0;

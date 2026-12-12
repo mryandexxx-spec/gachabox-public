@@ -31,7 +31,20 @@ try{for(const [name,type] of [['chromium',chromium],['webkit',webkit]]){
    let v=await p.evaluate(()=>gameClawState());assert.equal(v.physics.total,33);assert.equal(v.physics.remaining,level===1?20:24);assert.equal(v.physics.fillers,level===1?13:9);assert.equal(v.resources.templates,level===1?5:24);assert.equal(v.physics.divider,.68);assert.equal(v.popup,false);assert.ok(!requests.some(u=>u.includes('/moon-deer/')));assert.ok(!requests.some(u=>u.includes('/detail.glb')));if(level===1)assert.ok(!requests.some(u=>u.includes('/fan-')));
    await p.screenshot({path:'game-c7-proof/'+name+'-level'+level+'.png'});
    if(level===1){
-    const move=async(axis,target)=>{const read=()=>p.evaluate(a=>gameClawState().physics[a],axis);for(let i=0;i<25;i++){let pos=await read();if(Math.abs(target-pos)<.025)return;const key=axis==='x'?(target>pos?'ArrowRight':'ArrowLeft'):(target>pos?'ArrowDown':'ArrowUp');await p.keyboard.down(key);await p.waitForTimeout(Math.min(280,Math.max(25,Math.abs(target-pos)/.78*820)));await p.keyboard.up(key)}assert.fail('aim '+axis+' not reached')};
+    const move=async(axis,target)=>{
+     const pos=()=>p.evaluate(a=>gameClawState().physics[a],axis),r=await p.locator('#joystick').boundingBox(),cx=r.x+r.width/2,cy=r.y+r.height/2;
+     for(let i=0;i<5;i++){
+      const before=await pos(),distance=target-before;if(Math.abs(distance)<.021)return;
+      const sign=Math.sign(distance),norm=Math.abs(distance)>.12?.84:.32,epsilon=norm>.5?.045:.008;
+      await p.mouse.move(cx,cy);await p.mouse.down();
+      try{
+       await p.mouse.move(cx+(axis==='x'?sign*norm*r.width*.32:0),cy+(axis==='z'?sign*norm*r.width*.32:0));
+       await wait(({axis,target,sign,epsilon})=>sign*(target-gameClawState().physics[axis])<=epsilon,{axis,target,sign,epsilon},45000);
+      }catch(e){const d=await p.evaluate(()=>gameClawState());throw Error('JOYSTICK_AIM '+JSON.stringify({axis,target,before,after:d.physics[axis],fault:d.runtime.fault,busy:d.runtime.busy,paused:d.runtime.paused,phase:d.physics.phase})+' '+e.message)}
+      finally{await p.mouse.up()}
+     }
+     assert.ok(Math.abs(target-await pos())<.025,'aim '+axis+' not reached');
+    };
     // Real manual motion and drop. The target is from physical Node proof, not a grant command.
     await move('x',proof.x);await move('z',proof.z);await p.locator('#drop').tap();await wait(()=>gameClawState().runtime.active);await wait(()=>!gameClawState().runtime.active&&!gameClawState().runtime.busy&&gameClawState().runtime.lastResult?.mode==='finished',null,90000);
     v=await p.evaluate(()=>gameClawState());assert.equal(v.runtime.wallet.tokens,9);assert.equal(v.runtime.inventoryCount,v.physics.captured.length);assert.equal(v.runtime.lastResult.items.length,v.physics.captured.length);
