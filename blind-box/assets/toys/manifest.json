@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "source": "https://tranducthanh0802.itch.io/toy-room-pack-35-cute-3d-toys",
+  "title": "Toy Room Pack – 35 Cute 3D Toys",
+  "version": "1.0",
+  "author": "PixelForge Studio",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "sourceArchiveSha256": "8ba32dd66cff81d9c14eb1ec887e7e55c1fceb57988854e37471ac7025a9cd72",
+  "originalBytesPreserved": true,
+  "assets": [
+    {
+      "id": "bear",
+      "source": "plush_bear.glb",
+      "file": "bear.glb",
+      "bytes": 168776,
+      "sha256": "532caae4febe0190877f39c0a7c76707dd12f8c3463eae1869a1e67ea1c59353",
+      "triangles": 15262,
+      "meshNodes": 1,
+      "materials": 3,
+      "size": [
+        0.703656,
+        1,
+        0.564121
+      ],
+      "textures": 0
+    },
+    {
+      "id": "puppy",
+      "source": "plush_dog.glb",
+      "file": "puppy.glb",
+      "bytes": 174904,
+      "sha256": "2501c9f5cd24449bf9645109ab6946ca8c73ade9f4ae861a9c9f587319af47e4",
+      "triangles": 14634,
+      "meshNodes": 5,
+      "materials": 3,
+      "size": [
+        0.760767,
+        1,
+        0.542367
+      ],
+      "textures": 0
+    },
+    {
+      "id": "duckling",
+      "source": "plush_duck.glb",
+      "file": "duckling.glb",
+      "bytes": 242124,
+      "sha256": "5fa9eeaf43095c2d4d03cebd03d829355a7c2f6ece6138173dedf3787127dc52",
+      "triangles": 18422,
+      "meshNodes": 5,
+      "materials": 3,
+      "size": [
+        0.780346,
+        1,
+        1.140103
+      ],
+      "textures": 0
+    },
+    {
+      "id": "dino",
+      "source": "plush_dino.glb",
+      "file": "dino.glb",
+      "bytes": 359192,
+      "sha256": "c796c29075df8278d60776fdc847446f88c8562e562f0648660c250fe309c8b8",
+      "triangles": 14180,
+      "meshNodes": 1,
+      "materials": 1,
+      "size": [
+        1.141698,
+        1,
+        0.625644
+      ],
+      "textures": 1
+    },
+    {
+      "id": "ginger-cat",
+      "source": "cat_ginger.glb",
+      "file": "ginger-cat.glb",
+      "bytes": 365516,
+      "sha256": "a671aba6f90ce30a99a64f8d0476c8d7f3e635e30e16ff8aa02774b26284c0f8",
+      "triangles": 14146,
+      "meshNodes": 1,
+      "materials": 1,
+      "size": [
+        0.566848,
+        1,
+        1.171079
+      ],
+      "textures": 1
+    }
+  ]
+}

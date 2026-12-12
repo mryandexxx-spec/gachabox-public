@@ -1,0 +1,21 @@
+Toy Room Pack – 35 Cute 3D Toys
+Copyright (c) 2026 PixelForge Studio
+
+This asset pack is licensed under the Creative Commons Attribution 4.0 International License (CC BY 4.0).
+https://creativecommons.org/licenses/by/4.0/
+
+You are free to:
+  - Use the models in personal and commercial projects (games, apps, videos, renders, prototypes).
+  - Modify, remix and adapt them.
+
+Under the following terms:
+  - Attribution: give appropriate credit, for example in your game credits or store page:
+        "Toy Room Pack by PixelForge Studio (CC BY 4.0)"
+  - Do not re-sell or re-distribute the models themselves as a standalone asset pack
+    (as models, alone or in a collection). Using them inside your own product is fine.
+    (This request is a courtesy note; the binding terms are those of CC BY 4.0.)
+
+AI disclosure
+  The base images were generated with AI image tools (ChatGPT / Google Gemini) from our own prompts,
+  converted to 3D with Microsoft TRELLIS / TRELLIS.2 (MIT license), then cleaned up by us
+  (reduced polygon count, fixed orientation, normalized scale, recolored and re-textured where needed).
