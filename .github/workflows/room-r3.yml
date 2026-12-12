@@ -1,0 +1,24 @@
+name: Room R3 composition qualification
+on:
+  pull_request:
+    paths:
+      - 'room-r3/**'
+      - '.github/workflows/room-r3.yml'
+permissions:
+  contents: read
+concurrency:
+  group: room-r3-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Composition conservation and placement tests
+        run: node --test room-r3/test/placement.test.mjs
+      - name: Store syntax
+        run: node --check room-r3/core/store.mjs
