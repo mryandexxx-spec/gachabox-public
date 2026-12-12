@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const once=(s,a,b)=>{assert.equal(s.split(a).length,2,'C6 boundary: '+a.slice(0,100));return s.replace(a,b)};
 export function seriesBoxApp(s){
  s="import {loadPackageArt,disposePackageArt} from '../game-ui/series-assets.mjs';\n"+s;
- s=once(s,"function createForestScene(canvas,status){","function createForestScene(canvas,status,view,art){\n if(view?.seriesId!=='forest-secrets'){try{return createBoxScene(canvas,status,{loadModel:loadForestToy,cartonArt:art.carton,bagArt:art.bag,forestLight:true})}catch(e){disposePackageArt(art);throw e}}");
+ s=once(s,"function createForestScene(canvas,status){","function createForestScene(canvas,status,view,packArt){\n if(view?.seriesId!=='forest-secrets'){try{return createBoxScene(canvas,status,{loadModel:loadForestToy,cartonArt:packArt.carton,bagArt:packArt.bag,forestLight:true})}catch(e){disposePackageArt(packArt);throw e}}");
  return s;
 }
 export function seriesBoxLoader(s){
