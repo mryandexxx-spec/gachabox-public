@@ -1,0 +1,76 @@
+name: F5.3 Neutral Shelf Lab
+on:
+  pull_request:
+    paths:
+      - 'shelf-lab/**'
+      - '.github/workflows/shelf-lab.yml'
+permissions:
+  contents: read
+concurrency:
+  group: shelf-lab-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SHELF_HEAD: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 499dd2a45762332c63075ab430865ac690576f7f
+          path: fur-baseline
+          sparse-checkout: fur-lab/assets
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci --no-audit --no-fund
+      - name: Build from exact admitted original assets
+        run: node shelf-lab/build.mjs
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Independent resources, lazy detail, shelf rendering and batch regression
+        run: node shelf-lab/test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shelf-render-proof
+          path: shelf-proof/
+          retention-days: 3
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shelf-preview
+          path: shelf-dist/
+          retention-days: 3
+  publish-neutral-preview:
+    needs: qualify
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'lab/f5-shelf-qualification'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: shelf-preview
+          path: ${{ runner.temp }}/shelf-preview
+      - name: Publish only shelf-lab (original fox)
+        env:
+          SHELF_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test -f .gachabox-preview
+          node -e 'const m=require(process.env.RUNNER_TEMP+"/shelf-preview/build-meta.json");if(m.head!==process.env.SHELF_HEAD||m.source!=="original GachaBox T1 fox only"||m.stage!=="F5.3-R1")process.exit(1)'
+          git rm -rf --ignore-unmatch shelf-lab
+          mkdir -p shelf-lab
+          cp -a "$RUNNER_TEMP/shelf-preview/." shelf-lab/
+          git add -A -- shelf-lab
+          if git diff --cached --name-only | grep -v '^shelf-lab/'; then exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --cached --quiet; then git commit -m "F5.3 neutral shelf preview: $SHELF_HEAD"; git push origin HEAD:gh-pages; fi
