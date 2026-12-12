@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,applyCommand,playerView,encodeSave,decodeSave,validateState,FIXTURE} from './state.mjs';
+import {newGame,applyCommand,playerView,encodeSave,decodeSave,validateState,FIXTURE,MAX_SAVE_BYTES} from './state.mjs';
 import {requestFor,stockFromRig,captureFromRig} from './adapters.mjs';
 const profileId='game-12345678-1234-1234-1234-123456789abc';
 const fresh=()=>newGame({profileId,draw:()=>9999});
@@ -81,4 +81,32 @@ test('adapter maps only actual diagnostic records and explicit baseline',()=>{
  assert.deepEqual(captureFromRig(rig,0,{id:'a',generation:'g'}).prizes,[stock[0]]);
  assert.deepEqual(captureFromRig(rig,1,{id:'a',generation:'g'}).prizes,[]);
  assert.throws(()=>captureFromRig(rig,2,{id:'a',generation:'g'}),/INVALID_CAPTURE_BASELINE/);
+});
+
+test('save cap includes the envelope; a transaction cannot commit an unexportable state',()=>{
+ // Large but schema-valid imported receipt history; no economic grants.
+ const s=fresh();
+ const large=JSON.stringify({note:'x'.repeat(16000),type:'fixture-credit'});
+ for(let i=0;i<250;i++)s.receipts.push({id:'history-'+i,fingerprint:large});
+ s.revision=s.receipts.length;
+ const req=requestFor(s,{type:'fixture-credit'},'limit-check');
+ const n=applyCommand(s,req);
+ assert.ok(new TextEncoder().encode(encodeSave(n)).length<=MAX_SAVE_BYTES);
+ // Fill exactly until the next otherwise-valid command would exceed the
+ // full backup size. The synthetic history is only a boundary fixture.
+ while(new TextEncoder().encode(encodeSave(s)).length+16400<MAX_SAVE_BYTES){
+  s.receipts.push({id:'history-'+s.receipts.length,fingerprint:large});s.revision++;
+ }
+ const remaining=MAX_SAVE_BYTES-new TextEncoder().encode(encodeSave(s)).length;
+ const sample={id:'padding',fingerprint:JSON.stringify({note:'',type:'fixture-credit'})};
+ const baseBytes=new TextEncoder().encode(JSON.stringify(sample)).length+1;
+ if(remaining>baseBytes){
+  const n=Math.min(remaining-baseBytes,16000);
+  s.receipts.push({id:'padding',fingerprint:JSON.stringify({note:'x'.repeat(n),type:'fixture-credit'})});s.revision++;
+ }
+ // If escaping or padding leaves a few bytes, a valid maximum-sized
+ // command is still rejected before persistence.
+ const r=requestFor(s,{type:'start',generation:'rig-boundary',stock},'boundary-operation');
+ assert.throws(()=>applyCommand(s,r),/SAVE_LIMIT/);
+ assert.ok(new TextEncoder().encode(encodeSave(s)).length<=MAX_SAVE_BYTES);
 });

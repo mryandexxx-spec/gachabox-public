@@ -139,7 +139,7 @@ export function applyCommand(s,request,{draw}={}){
  const next=clone(s);transition(next,request.command,draw);
  next.revision++;ok(int(next.revision),'REVISION_EXHAUSTED');
  next.receipts.push({id:request.id,fingerprint});
- validateState(next);ok(size(JSON.stringify(next))<=MAX_SAVE_BYTES,'SAVE_LIMIT');return next;
+ encodeSave(next);return next;
 }
 export function playerView(s){
  validateState(s);
