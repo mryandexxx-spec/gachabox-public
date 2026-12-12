@@ -1,13 +1,15 @@
 import {gameCoreForRuleset} from './state.mjs';
-import {FIXTURE_RULESET,ECONOMY_RULESET,COLLECTION_RULESET} from './economy.mjs';
+import {FIXTURE_RULESET,ECONOMY_RULESET,COLLECTION_RULESET,INCOME_RULESET} from './economy.mjs';
 // Fixture namespace is deliberately not the eventual release namespace.
 export const DB_NAME='gachabox-game-i1-fixture-v1';
 export const ECONOMY_DB_NAME='gachabox-game-economy-b-v1';
 export const COLLECTION_DB_NAME='gachabox-game-economy-b-collection-v2';
+export const INCOME_DB_NAME='gachabox-game-economy-b-income-v3';
 export function rulesetForDatabase(name){
  if(name===DB_NAME||typeof name==='string'&&/^gachabox-game-i1-test-[a-zA-Z0-9-]{1,100}$/.test(name))return FIXTURE_RULESET;
  if(name===ECONOMY_DB_NAME||typeof name==='string'&&/^gachabox-game-i3-test-[a-zA-Z0-9-]{1,100}$/.test(name))return ECONOMY_RULESET;
  if(name===COLLECTION_DB_NAME||typeof name==='string'&&/^gachabox-game-i4-test-[a-zA-Z0-9-]{1,100}$/.test(name))return COLLECTION_RULESET;
+ if(name===INCOME_DB_NAME||typeof name==='string'&&/^gachabox-game-i5-test-[a-zA-Z0-9-]{1,100}$/.test(name))return INCOME_RULESET;
  throw Error('UNSAFE_DB_NAME');
 }
 const STORE='game',KEY='active',RECOVERY='recovery';

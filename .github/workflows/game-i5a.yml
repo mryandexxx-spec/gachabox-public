@@ -1,0 +1,30 @@
+name: GACHA-06 I5A gift qualification
+on:
+  pull_request:
+    paths:
+      - 'game-core/income*'
+      - 'game-core/INCOME.md'
+      - 'game-core/state.mjs'
+      - 'game-core/store.mjs'
+      - 'game-core/economy.mjs'
+      - '.github/workflows/game-i5a.yml'
+permissions:
+  contents: read
+concurrency:
+  group: game-i5a-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Calendar claims, low wallet, exact rewards and upgrade
+        run: node --test game-core/income.test.mjs
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Actual IndexedDB concurrent gifts, zero wallet, rollback and isolation
+        run: node game-core/income-browser.mjs
