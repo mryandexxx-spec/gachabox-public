@@ -5,6 +5,7 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {BLUE,roomArt,roomView,clawView,recolorCSS,roomHTML,clawHTML,clawIcon} from './palette.mjs';
+import {roomInput} from './room-input.mjs';
 const main='36e716e1b89dbc1611313588eef24a1f4bf00467',roomPages='604ca3ddf1acfca7a67ecb144e03ce72c6b9a87f',clawPages='36489bb8a01572fa676dc627492c14e947d840dc';
 const artHead='e3a0b608f1dc58c6d40d7073a2625a1c4af3e5fb';
 const head=process.env.BLUE_HEAD||'local';
@@ -17,7 +18,7 @@ const git=(...args)=>execFileSync('git',args,{maxBuffer:24*1024*1024});
 async function copyPinned(commit,prefix,dest){const paths=git('ls-tree','-r','--name-only',commit,'--',prefix+'/').toString('utf8').trim().split('\n');assert.ok(paths.length>=10);const assets=[];for(const p of paths){assert.ok(p.startsWith(prefix+'/'));const rel=p.slice(prefix.length+1),data=git('show',commit+':'+p),target=join(dest,rel);await mkdir(dirname(target),{recursive:true});await writeFile(target,data);if(rel.startsWith('assets/'))assets.push({file:rel,sha256:hash(data),bytes:data.length});}return assets;}
 const opts={bundle:true,format:'esm',target:'safari17',minify:true,legalComments:'linked'};
 function plugin(transforms){const used=new Set();return {used,plugin:{name:'blue-exact-source-theme',setup(build){build.onLoad({filter:/\.mjs$/},async args=>{const path=relative(process.cwd(),args.path).replaceAll('\\','/'),fn=transforms[path];if(!fn)return;assert.ok(lock[path]);const bytes=await readFile(args.path);assert.equal(blob(bytes),lock[path]);used.add(path);return {contents:fn(bytes.toString('utf8')),loader:'js',resolveDir:dirname(args.path)};});}}};}
-for(const spec of [{id:'room-blue',prefix:'room-r2',pages:roomPages,baseHead:'0752a5c2b53e5d2fa833f289a1b53b014148bd45',entry:'room-r2/app.mjs',transforms:{'room-r2/visual/art.mjs':roomArt,'room-r2/visual/view.mjs':roomView}},{id:'claw-blue',prefix:'forest-claw',pages:clawPages,baseHead:'918b292e6153ddd7fbe9dbf4bf7277ab6f66e6f9',entry:'forest-claw/app.mjs',transforms:{'forest-claw/view.mjs':clawView}}]){
+for(const spec of [{id:'room-blue',prefix:'room-r2',pages:roomPages,baseHead:'0752a5c2b53e5d2fa833f289a1b53b014148bd45',entry:'room-r2/app.mjs',transforms:{'room-r2/visual/art.mjs':roomArt,'room-r2/visual/view.mjs':roomView,'room-r2/app.mjs':roomInput}},{id:'claw-blue',prefix:'forest-claw',pages:clawPages,baseHead:'918b292e6153ddd7fbe9dbf4bf7277ab6f66e6f9',entry:'forest-claw/app.mjs',transforms:{'forest-claw/view.mjs':clawView}}]){
  const dir=join(out,spec.id),before=join(test,'baseline-'+spec.prefix),assets=await copyPinned(spec.pages,spec.prefix,dir);
  const copied=await copyPinned(spec.pages,spec.prefix,before);assert.deepEqual(assets,copied);
  const meta=JSON.parse(await readFile(join(dir,'build-meta.json'),'utf8'));assert.equal(meta.head,spec.baseHead);assert.equal(meta.acceptedArtHead,artHead);
