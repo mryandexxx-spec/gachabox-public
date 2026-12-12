@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>C6B test harness</title><script type="module">
+import * as S from '../game-core/state.mjs';
+import * as Store from '../game-core/store.mjs';
+import * as F from './fixture.mjs';
+import {requestFor} from '../game-core/adapters.mjs';
+window.c6={...S,...Store,...F,requestFor};
+</script>

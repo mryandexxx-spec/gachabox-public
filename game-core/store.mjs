@@ -1,17 +1,20 @@
-import {gameCoreForRuleset} from './state.mjs';
-import {FIXTURE_RULESET,ECONOMY_RULESET,COLLECTION_RULESET,INCOME_RULESET,ACTIVITIES_RULESET} from './economy.mjs';
+import {gameCoreForRuleset,createSeriesGameCore} from './state.mjs';
+import {FIXTURE_RULESET,ECONOMY_RULESET,COLLECTION_RULESET,INCOME_RULESET,ACTIVITIES_RULESET,SERIES_RULESET} from './economy.mjs';
 // Fixture namespace is deliberately not the eventual release namespace.
 export const DB_NAME='gachabox-game-i1-fixture-v1';
 export const ECONOMY_DB_NAME='gachabox-game-economy-b-v1';
 export const COLLECTION_DB_NAME='gachabox-game-economy-b-collection-v2';
 export const INCOME_DB_NAME='gachabox-game-economy-b-income-v3';
 export const ACTIVITIES_DB_NAME='gachabox-game-economy-b-activities-v4';
+export const SERIES_DB_NAME='gachabox-game-economy-b-series-v5';
+const seriesTestName=name=>typeof name==='string'&&/^gachabox-game-c6b-test-[a-zA-Z0-9-]{1,100}$/.test(name);
 export function rulesetForDatabase(name){
  if(name===DB_NAME||typeof name==='string'&&/^gachabox-game-i1-test-[a-zA-Z0-9-]{1,100}$/.test(name))return FIXTURE_RULESET;
  if(name===ECONOMY_DB_NAME||typeof name==='string'&&/^gachabox-game-i3-test-[a-zA-Z0-9-]{1,100}$/.test(name))return ECONOMY_RULESET;
  if(name===COLLECTION_DB_NAME||typeof name==='string'&&/^gachabox-game-i4-test-[a-zA-Z0-9-]{1,100}$/.test(name))return COLLECTION_RULESET;
  if(name===INCOME_DB_NAME||typeof name==='string'&&/^gachabox-game-i5-test-[a-zA-Z0-9-]{1,100}$/.test(name))return INCOME_RULESET;
  if(name===ACTIVITIES_DB_NAME||typeof name==='string'&&/^gachabox-game-i5bc-test-[a-zA-Z0-9-]{1,100}$/.test(name))return ACTIVITIES_RULESET;
+ if(name===SERIES_DB_NAME||seriesTestName(name))return SERIES_RULESET;
  throw Error('UNSAFE_DB_NAME');
 }
 const STORE='game',KEY='active',RECOVERY='recovery';
@@ -38,7 +41,15 @@ function atomic(db,mode,fn,key=KEY){
 }
 export async function openGameStore({databaseName=DB_NAME,fixtureOptions={}}={}){
  // No production path accepts arbitrary lab DB names, even through diagnostics.
- const {newGame,validateState,applyCommand,playerView,encodeSave,decodeSave}=gameCoreForRuleset(rulesetForDatabase(databaseName));
+ return openWithCore(databaseName,fixtureOptions,gameCoreForRuleset(rulesetForDatabase(databaseName)));
+}
+// Tests use isolated names and compiled neutral definitions; never production DB.
+export async function openSeriesTestStore({databaseName,registry,fixtureOptions={}}){
+ if(!seriesTestName(databaseName))throw Error('UNSAFE_DB_NAME');
+ return openWithCore(databaseName,fixtureOptions,createSeriesGameCore(registry));
+}
+async function openWithCore(databaseName,fixtureOptions,core){
+ const {newGame,validateState,applyCommand,playerView,encodeSave,decodeSave}=core;
  const db=await open(databaseName);let closed=false;
  const run=(mode,fn,key)=>closed?Promise.reject(Error('DB_CLOSED')):atomic(db,mode,fn,key);
  const ensure=raw=>raw===undefined?newGame(fixtureOptions):validateState(raw);

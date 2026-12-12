@@ -1,0 +1,25 @@
+name: GACHA-06 C6B staged state qualification
+on:
+  push:
+    branches:
+      - feat/gacha-06-c6b-state
+permissions:
+  contents: read
+concurrency:
+  group: c6b-staged
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Legacy reducer compatibility and multi-series state
+        run: node --test game-core/state.test.mjs game-core/economy.test.mjs game-core/collection.test.mjs game-core/income.test.mjs game-core/activities.test.mjs game-series/registry.test.mjs game-series/state.test.mjs
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Real transactional IndexedDB with two series
+        run: node game-series/state-browser.mjs
