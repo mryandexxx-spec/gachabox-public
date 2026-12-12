@@ -1,0 +1,30 @@
+name: GACHA-06 I4A collection qualification
+on:
+  pull_request:
+    paths:
+      - 'game-core/collection*'
+      - 'game-core/COLLECTION.md'
+      - 'game-core/state.mjs'
+      - 'game-core/store.mjs'
+      - 'game-core/economy.mjs'
+      - '.github/workflows/game-i4a.yml'
+permissions:
+  contents: read
+concurrency:
+  group: game-i4a-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Collector ledger, progression, exchange and versioned upgrade
+        run: node --test game-core/collection.test.mjs
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Actual I4 IndexedDB replay, rollback, migration and isolation
+        run: node game-core/collection-browser.mjs

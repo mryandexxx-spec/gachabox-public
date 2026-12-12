@@ -3,6 +3,7 @@
 function freeze(o){if(o&&typeof o==='object'&&!Object.isFrozen(o)){for(const v of Object.values(o))freeze(v);Object.freeze(o)}return o}
 export const FIXTURE_RULESET='i1-fixture-v1';
 export const ECONOMY_RULESET='economy-b-v1';
+export const COLLECTION_RULESET='economy-b-collection-v2';
 export const FIXTURE=freeze({coins:20,tokens:8,boxCost:3,clawCost:1,rewardCoins:5,rewardTokens:2});
 export const ECONOMY_B=freeze({
  coins:50,tokens:10,boxCost:10,clawCost:1,
@@ -17,6 +18,6 @@ export const ECONOMY_B=freeze({
 });
 export function rulesFor(ruleset){
  if(ruleset===FIXTURE_RULESET)return FIXTURE;
- if(ruleset===ECONOMY_RULESET)return ECONOMY_B;
+ if(ruleset===ECONOMY_RULESET||ruleset===COLLECTION_RULESET)return ECONOMY_B;
  throw Error('RULESET_MISMATCH');
 }
