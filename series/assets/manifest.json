@@ -1,0 +1,396 @@
+{
+  "schemaVersion": 2,
+  "scope": "trial-art-only",
+  "series": {
+    "id": "forest-secrets",
+    "version": 1,
+    "name": "Лесные секреты",
+    "status": "trial",
+    "palette": [
+      "#f5ebe1",
+      "#b7aacf",
+      "#b98d70",
+      "#d7c6a9"
+    ],
+    "displayTheme": "Лесная поляна · листья и созвездия",
+    "packaging": {
+      "id": "forest-secrets-carton",
+      "version": 1,
+      "preview": {
+        "file": "previews/packaging-v1.png",
+        "status": "ready",
+        "sha256": "d9a1317df00262680b3803e39c1654f251c0b2ba04597fb76b719babda292dff",
+        "bytes": 14423
+      },
+      "source": "original closed series carton",
+      "sameForAllItems": true,
+      "recipeBlob": "d9312e414dc0c23d10959ab0656312881340867e",
+      "recipeVersion": 1,
+      "recipeCommit": "ed127415808ae173241049304b3a6c20c5194415"
+    }
+  },
+  "assets": [
+    {
+      "sha256": "e8372a22b2ae5dee8793ef6a4e5effa0c12f318853b2145b8597e218dedf97c1",
+      "bytes": 788876,
+      "triangles": 22336,
+      "vertices": 11679,
+      "materials": 3,
+      "parts": 35,
+      "bounds": [
+        [
+          -0.5195104707598615,
+          0,
+          -0.43835321950434125
+        ],
+        [
+          0.8636190408210653,
+          1.72,
+          0.42000000000000004
+        ]
+      ],
+      "textures": 2,
+      "textureSize": 128,
+      "assetId": "fox",
+      "assetVersion": 1,
+      "file": "models/fox/v1.glb",
+      "axes": "Y-up,+Z-front",
+      "units": "source-model-units-not-game-scale",
+      "pivot": [
+        0.17205428503060194,
+        0,
+        -0.009176609752170606
+      ],
+      "physics": null,
+      "preview": {
+        "file": "previews/fox-v1.png",
+        "status": "ready",
+        "sha256": "4de0c2a6c2613ec9d7104b1fa04fa47e4971de02ec928726ad5f817883d9239c",
+        "bytes": 18067
+      },
+      "provenance": {
+        "kind": "original",
+        "recipeId": "t1/fox",
+        "recipeVersion": 1,
+        "recipeBlob": "cd3d7522bbd77c28dbc1b097d1f4a738c2622c42",
+        "generatorBlob": "f0178852a82cdd72f5d6c1a86b0a16f704d8978a",
+        "recipeCommit": "7a5dfb92c26602560aa01c896845a226fc8632e8",
+        "rights": "Original GachaBox designs and procedural source, no external assets",
+        "externalAssets": false
+      }
+    },
+    {
+      "sha256": "cabe5c12fdec6152b6ebc6523f0b431429ecd7fe4f799799dd895b33cb3f6bb2",
+      "bytes": 468268,
+      "triangles": 13116,
+      "vertices": 6906,
+      "materials": 3,
+      "parts": 27,
+      "bounds": [
+        [
+          -0.5555031805054752,
+          0,
+          -0.3623940130213229
+        ],
+        [
+          0.5555031805054752,
+          1.59,
+          0.42899766177572407
+        ]
+      ],
+      "textures": 2,
+      "textureSize": 128,
+      "assetId": "owl",
+      "assetVersion": 1,
+      "file": "models/owl/v1.glb",
+      "axes": "Y-up,+Z-front",
+      "units": "source-model-units-not-game-scale",
+      "pivot": [
+        0,
+        0,
+        0.033301824377200584
+      ],
+      "physics": null,
+      "preview": {
+        "file": "previews/owl-v1.png",
+        "status": "ready",
+        "sha256": "ec4933e2ea27a743dc5ecb623ac0c01e14c1b202f180a3006330beed1ee46817",
+        "bytes": 15769
+      },
+      "provenance": {
+        "kind": "original",
+        "recipeId": "forest-v1/owl",
+        "recipeVersion": 1,
+        "recipeBlob": "2f9ab68873b8a00e442d23143a672211b6d990ee",
+        "generatorBlob": "f0178852a82cdd72f5d6c1a86b0a16f704d8978a",
+        "recipeCommit": "ed127415808ae173241049304b3a6c20c5194415",
+        "rights": "Original GachaBox designs and procedural source, no external assets",
+        "externalAssets": false
+      }
+    },
+    {
+      "sha256": "70c6c4d687216eed6b6174e6f702bda66b7c9b56079f04b3fa8a50d28ec116b9",
+      "bytes": 655536,
+      "triangles": 18572,
+      "vertices": 9758,
+      "materials": 3,
+      "parts": 30,
+      "bounds": [
+        [
+          -0.6117777777777778,
+          0,
+          -0.5143804696131746
+        ],
+        [
+          0.6117777777777778,
+          1.63,
+          0.4436397288724339
+        ]
+      ],
+      "textures": 0,
+      "textureSize": 0,
+      "assetId": "mushroom-postman",
+      "assetVersion": 1,
+      "file": "models/mushroom-postman/v1.glb",
+      "axes": "Y-up,+Z-front",
+      "units": "source-model-units-not-game-scale",
+      "pivot": [
+        0,
+        0,
+        -0.03537037037037036
+      ],
+      "physics": null,
+      "preview": {
+        "file": "previews/mushroom-postman-v1.png",
+        "status": "ready",
+        "sha256": "24f45c4da4f681a16eedd24879b935137c52e27c73241e2f303b58bfb4fa591c",
+        "bytes": 14951
+      },
+      "provenance": {
+        "kind": "original",
+        "recipeId": "forest-v1/mushroom-postman",
+        "recipeVersion": 1,
+        "recipeBlob": "2f9ab68873b8a00e442d23143a672211b6d990ee",
+        "generatorBlob": "f0178852a82cdd72f5d6c1a86b0a16f704d8978a",
+        "recipeCommit": "ed127415808ae173241049304b3a6c20c5194415",
+        "rights": "Original GachaBox designs and procedural source, no external assets",
+        "externalAssets": false
+      }
+    },
+    {
+      "sha256": "5413186cfc83dcbd33c7aadb498c07322d064678e19ece54ab27bb8d9a9dabda",
+      "bytes": 706660,
+      "triangles": 20076,
+      "vertices": 10486,
+      "materials": 4,
+      "parts": 29,
+      "bounds": [
+        [
+          -0.6030717657406679,
+          0,
+          -0.3718019882945428
+        ],
+        [
+          0.6030717657406679,
+          1.649,
+          0.471
+        ]
+      ],
+      "textures": 0,
+      "textureSize": 0,
+      "assetId": "firefly",
+      "assetVersion": 1,
+      "file": "models/firefly/v1.glb",
+      "axes": "Y-up,+Z-front",
+      "units": "source-model-units-not-game-scale",
+      "pivot": [
+        0,
+        0,
+        0.049599005852728584
+      ],
+      "physics": null,
+      "preview": {
+        "file": "previews/firefly-v1.png",
+        "status": "ready",
+        "sha256": "60c0323998988f591bc0d275af56128552ff0246f26459c0efba78445fae21b0",
+        "bytes": 15089
+      },
+      "provenance": {
+        "kind": "original",
+        "recipeId": "t1/firefly",
+        "recipeVersion": 1,
+        "recipeBlob": "cd3d7522bbd77c28dbc1b097d1f4a738c2622c42",
+        "generatorBlob": "f0178852a82cdd72f5d6c1a86b0a16f704d8978a",
+        "recipeCommit": "7a5dfb92c26602560aa01c896845a226fc8632e8",
+        "rights": "Original GachaBox designs and procedural source, no external assets",
+        "externalAssets": false
+      }
+    },
+    {
+      "sha256": "bf8d6b4a2cb93d458ac5b67697d66ca1736fc9c1296208ddba6c42543abc07f6",
+      "bytes": 804484,
+      "triangles": 22732,
+      "vertices": 11986,
+      "materials": 4,
+      "parts": 39,
+      "bounds": [
+        [
+          -0.56,
+          0,
+          -0.69
+        ],
+        [
+          0.56,
+          1.655798642539257,
+          0.7649999999999999
+        ]
+      ],
+      "textures": 0,
+      "textureSize": 0,
+      "assetId": "acorn-turtle",
+      "assetVersion": 1,
+      "file": "models/acorn-turtle/v1.glb",
+      "axes": "Y-up,+Z-front",
+      "units": "source-model-units-not-game-scale",
+      "pivot": [
+        0,
+        0,
+        0.03749999999999998
+      ],
+      "physics": null,
+      "preview": {
+        "file": "previews/acorn-turtle-v1.png",
+        "status": "ready",
+        "sha256": "2fe14dd579f27200c8da3caeb50f400f70ce1a3b361b3f25f2c15e9bcb87bf06",
+        "bytes": 13935
+      },
+      "provenance": {
+        "kind": "original",
+        "recipeId": "forest-v1/acorn-turtle",
+        "recipeVersion": 1,
+        "recipeBlob": "2f9ab68873b8a00e442d23143a672211b6d990ee",
+        "generatorBlob": "f0178852a82cdd72f5d6c1a86b0a16f704d8978a",
+        "recipeCommit": "ed127415808ae173241049304b3a6c20c5194415",
+        "rights": "Original GachaBox designs and procedural source, no external assets",
+        "externalAssets": false
+      }
+    },
+    {
+      "sha256": "349b04d21386a505b5d7d225ba9ba5be13d5482a32d83c47fb2e1f76220a33b6",
+      "bytes": 762800,
+      "triangles": 21528,
+      "vertices": 11366,
+      "materials": 4,
+      "parts": 40,
+      "bounds": [
+        [
+          -0.5537021951902966,
+          0,
+          -0.473
+        ],
+        [
+          0.5537021951902966,
+          1.74,
+          0.45572653955421977
+        ]
+      ],
+      "textures": 0,
+      "textureSize": 0,
+      "assetId": "moon-deer",
+      "assetVersion": 1,
+      "file": "models/moon-deer/v1.glb",
+      "axes": "Y-up,+Z-front",
+      "units": "source-model-units-not-game-scale",
+      "pivot": [
+        0,
+        0,
+        -0.008636730222890104
+      ],
+      "physics": null,
+      "preview": {
+        "file": "previews/moon-deer-v1.png",
+        "status": "ready",
+        "sha256": "9f1582081dc7350d2134d4b378c06851a5ad78237bb012368ff86bef2c436495",
+        "bytes": 14318
+      },
+      "provenance": {
+        "kind": "original",
+        "recipeId": "forest-v1/moon-deer",
+        "recipeVersion": 1,
+        "recipeBlob": "2f9ab68873b8a00e442d23143a672211b6d990ee",
+        "generatorBlob": "f0178852a82cdd72f5d6c1a86b0a16f704d8978a",
+        "recipeCommit": "ed127415808ae173241049304b3a6c20c5194415",
+        "rights": "Original GachaBox designs and procedural source, no external assets",
+        "externalAssets": false
+      }
+    }
+  ],
+  "catalog": [
+    {
+      "trialTypeId": "forest-fox",
+      "seriesId": "forest-secrets",
+      "assetId": "fox",
+      "assetVersion": 1,
+      "displayName": "Лисёнок",
+      "shortName": "Лисёнок",
+      "rarityArt": "common",
+      "material": "Плюш · ткань · вышивка",
+      "description": "Лесной путешественник с шарфиком и кармашком."
+    },
+    {
+      "trialTypeId": "forest-owl",
+      "seriesId": "forest-secrets",
+      "assetId": "owl",
+      "assetVersion": 1,
+      "displayName": "Сонный совёнок",
+      "shortName": "Совёнок",
+      "rarityArt": "common",
+      "material": "Плюш · вышивка",
+      "description": "Сонный хранитель тихой поляны; укрылся крылышками."
+    },
+    {
+      "trialTypeId": "forest-mushroom-postman",
+      "seriesId": "forest-secrets",
+      "assetId": "mushroom-postman",
+      "assetVersion": 1,
+      "displayName": "Грибочек-почтальон",
+      "shortName": "Почтальон",
+      "rarityArt": "common",
+      "material": "Матовый винил · сатин",
+      "description": "Носит лесные письма в маленькой сумке."
+    },
+    {
+      "trialTypeId": "forest-firefly",
+      "seriesId": "forest-secrets",
+      "assetId": "firefly",
+      "assetVersion": 1,
+      "displayName": "Дух светлячка",
+      "shortName": "Светлячок",
+      "rarityArt": "rare",
+      "material": "Винил · сатин · янтарь",
+      "description": "Освещает тропинку маленьким фонариком."
+    },
+    {
+      "trialTypeId": "forest-acorn-turtle",
+      "seriesId": "forest-secrets",
+      "assetId": "acorn-turtle",
+      "assetVersion": 1,
+      "displayName": "Черепашка с домиком",
+      "shortName": "Черепашка",
+      "rarityArt": "ultra",
+      "material": "Винил · сатин · янтарь",
+      "description": "Миниатюрный домик-жёлудь путешествует на панцире."
+    },
+    {
+      "trialTypeId": "forest-moon-deer",
+      "seriesId": "forest-secrets",
+      "assetId": "moon-deer",
+      "assetVersion": 1,
+      "displayName": "Лунный олень",
+      "shortName": "Лунный олень",
+      "rarityArt": "secret",
+      "material": "Винил · сатин · золотистые детали",
+      "description": "Хранитель луны с ветвистыми рогами и лунной подставкой."
+    }
+  ]
+}
