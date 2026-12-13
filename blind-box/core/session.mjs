@@ -57,6 +57,13 @@ function serialFor(s,id){
  if(!int(n,1,s.boxes.length)||id!==boxId(s,n))fail('UNKNOWN_BOX');
  return n;
 }
+// Authority-only acquisition of a physically won carton, without consuming a shelf slot.
+function awardSealed(s,draw=randomTicket){
+ validateSession(s);const next=copy(s),serial=next.boxes.length+1;
+ if(!Number.isSafeInteger(serial)||!Number.isSafeInteger(s.revision+1))fail('SERIAL_EXHAUSTED');
+ next.boxes.push({serial,slot:0,itemId:selectTicket(draw()),stage:'sealed'});next.revision++;
+ return {session:validateSession(next),boxId:boxId(next,serial)};
+}
 // All transitions return a new validated state, or the exact old state for an idempotent retry.
 // Only initial stock and vacant-slot restock call draw().
 function transition(s,command,draw=randomTicket){
@@ -128,6 +135,6 @@ function decodeSession(json){
  return validateSession(s);
 }
 
- return Object.freeze({boxId,newSession,validateSession,transition,publicView,encodeSession,decodeSession});
+ return Object.freeze({boxId,newSession,validateSession,transition,publicView,encodeSession,decodeSession,awardSealed});
 }
 export const {boxId,newSession,validateSession,transition,publicView,encodeSession,decodeSession}=createSessionCore(legacyCatalog);
