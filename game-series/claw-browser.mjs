@@ -14,7 +14,7 @@ const R=createSeriesRegistry(extraDefinitions,{geometry:extraGeometry,presentati
 let s=G.newGame({profileId:PROFILE,draw:forestDraw()}),n=0;
 const apply=c=>{s=G.applyCommand(s,requestFor(s,c,'seed-'+(++n)),{draw:()=>0,today:'2026-12-12'})};
 const low=G.encodeSave(s);for(let i=0;i<4;i++){const boxId=G.playerView(s).box.shelf[i].boxId;for(const action of ['acquire','skip','leave'])apply({type:'box',action,boxId})}
-const high=G.encodeSave(s);assert.equal(s.progress.level,3);const proof=JSON.parse(await readFile('game-c7-proof/manual-win.json','utf8'));
+const high=G.encodeSave(s);assert.equal(s.progress.level,3);const proof=JSON.parse(await readFile('game-c7-proof/manual-win.json','utf8'));assert.ok(proof.browserAims?.length);
 const root=resolve('game-c7-preview'),mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.glb':'model/gltf-binary','.png':'image/png','.svg':'image/svg+xml','.txt':'text/plain'};
 // Test-only renderer of genuine Node physical receipts; never in the release tree.
 const testBundle=(await build({stdin:{contents:"import {createWinPopup} from './game-ui/claw-win.mjs'; window.testPopup=createWinPopup(()=>{});",resolveDir:process.cwd()},bundle:true,format:'esm',target:'safari17',write:false,plugins:[{name:'exact-content',setup(b){b.onResolve({filter:/^\.\/content\.mjs$/},args=>args.importer.endsWith('/game-series/registry.mjs')?{path:'./content-pack.mjs',external:true}:null)}}]})).outputFiles[0].contents;
@@ -30,7 +30,7 @@ try{for(const [name,type] of [['chromium',chromium],['webkit',webkit]]){
    const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true,isMobile:true,acceptDownloads:true});
    const p=await ctx.newPage(),errors=[],requests=[];p.on('pageerror',e=>errors.push(String(e)));p.on('request',req=>requests.push(req.url()));
    // Deterministic field shuffle only in test context, no production debug grant path.
-   await ctx.addInitScript(seed=>{const original=crypto.getRandomValues.bind(crypto);crypto.getRandomValues=a=>{if(a instanceof Uint32Array&&a.length===1){a[0]=seed;return a}return original(a)}},proof.seed);
+   await ctx.addInitScript(seed=>{window.__testFieldSeed=seed;const original=crypto.getRandomValues.bind(crypto);crypto.getRandomValues=a=>{if(a instanceof Uint32Array&&a.length===1){a[0]=window.__testFieldSeed;return a}return original(a)}},proof.browserAims[0].seed);
    const wait=(fn,arg,timeout=60000)=>p.waitForFunction(fn,arg,{timeout});const ready=async()=>{await wait(()=>['true','error'].includes(document.body.dataset.ready),null,120000);assert.equal(await p.locator('body').getAttribute('data-ready'),'true',await p.locator('body').innerText())};
    const fit=()=>p.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1&&document.documentElement.scrollWidth<=innerWidth+1&&document.getElementById('game-nav').getBoundingClientRect().bottom<=innerHeight+1);
    await p.goto(origin+'/');await ready();p.once('dialog',d=>d.accept());await p.locator('#save-file').setInputFiles({name:'save.json',mimeType:'application/json',buffer:Buffer.from(save)});await wait(count=>Number(document.getElementById('game-count').textContent)===count,level===1?0:4);
@@ -72,15 +72,40 @@ try{for(const [name,type] of [['chromium',chromium],['webkit',webkit]]){
      }
      assert.ok(Math.abs(target-await pos())<.025,'aim '+axis+' not reached');
     };
-    // Real manual motion and drop. The target is from physical Node proof, not a grant command.
-    await move('x',proof.x);await move('z',proof.z);await p.locator('#drop').tap();await wait(()=>gameClawState().runtime.active);await wait(()=>!gameClawState().runtime.active&&!gameClawState().runtime.busy&&gameClawState().runtime.lastResult?.mode==='finished',null,90000);
-    v=await p.evaluate(()=>gameClawState());assert.equal(v.runtime.wallet.tokens,9);assert.equal(v.runtime.inventoryCount,v.physics.captured.length);assert.equal(v.runtime.lastResult.items.length,v.physics.captured.length);
-    const result=v.runtime.lastResult;assert.equal(result.fillers,v.physics.discardedFillers);assert.equal(result.total,v.physics.captured.length+v.physics.discardedFillers);
-    assert.ok(v.physics.captured.length>0,'Expected actual manual win from qualified physical seed');await wait(()=>document.getElementById('claw-win').open);
-    assert.equal(await p.locator('#claw-win .claw-win-card:not(.claw-win-filler)').count(),result.prizes);
-    assert.equal(await p.locator('#claw-win .claw-win-filler').count(),result.fillers?1:0);
-    assert.equal(await p.locator('#claw-win-summary').getAttribute('data-total'),String(result.total));assert.equal(await p.locator('#claw-win-summary').getAttribute('data-fillers'),String(result.fillers));assert.ok(await p.locator('#drop').isDisabled());
-    await p.locator('#claw-win').screenshot({path:'game-c7-proof/'+name+'-win.png'});await p.locator('#claw-win-done').tap();await wait(()=>!document.getElementById('claw-win').open);assert.equal(await p.evaluate(()=>gameClawState().runtime.inventoryCount),v.physics.captured.length);
+    // Real pointer movement and physical drops on the unmodified integrated build.
+    // Aim perturbations and idle time are qualified in Node first. A normal
+    // miss is allowed, but each engine must still produce a real toy capture.
+    let won=false;
+    for(let trial=0;trial<Math.min(2,proof.browserAims.length);trial++){
+     const aim=proof.browserAims[trial];
+     if(trial){
+      await p.evaluate(seed=>{window.__testFieldSeed=seed},aim.seed);
+      await p.locator('#refill').tap();
+      await wait(()=>{const s=gameClawState();return !document.getElementById('drop').disabled&&s.physics.attempts===0&&s.physics.total===43});
+     }
+     const before=await p.evaluate(()=>gameClawState());
+     await move('x',aim.x);await move('z',aim.z);
+     const aimed=await p.evaluate(()=>gameClawState().physics);
+     await p.locator('#drop').tap();await wait(()=>gameClawState().runtime.active);
+     await wait(()=>!gameClawState().runtime.active&&!gameClawState().runtime.busy&&gameClawState().runtime.lastResult?.mode==='finished',null,120000);
+     v=await p.evaluate(()=>gameClawState());const result=v.runtime.lastResult;
+     const captured=v.physics.captured.length-before.physics.captured.length,fillers=v.physics.discardedFillers-before.physics.discardedFillers;
+     assert.equal(v.runtime.wallet.tokens,before.runtime.wallet.tokens-1);assert.equal(v.runtime.inventoryCount,before.runtime.inventoryCount+captured);
+     assert.equal(result.items.length,captured);assert.equal(result.prizes,captured);assert.equal(result.fillers,fillers);assert.equal(result.total,captured+fillers);
+     console.log('C7_R2_MANUAL '+JSON.stringify({name,trial,seed:aim.seed,target:[aim.x,aim.z],actual:[aimed.x,aimed.z],prizes:captured,fillers}));
+     if(result.total){
+      await wait(()=>document.getElementById('claw-win').open);
+      assert.equal(await p.locator('#claw-win .claw-win-card:not(.claw-win-filler)').count(),result.prizes);
+      assert.equal(await p.locator('#claw-win .claw-win-filler').count(),result.fillers?1:0);
+      for(const attr of ['prizes','fillers','total'])assert.equal(await p.locator('#claw-win-summary').getAttribute('data-'+attr),String(result[attr]));
+      assert.ok(await p.locator('#drop').isDisabled());
+      await p.locator('#claw-win').screenshot({path:'game-c7-proof/'+name+'-attempt-'+trial+'.png',animations:'disabled'});
+      await p.locator('#claw-win-done').tap();await wait(()=>!document.getElementById('claw-win').open);
+      assert.equal(await p.evaluate(()=>gameClawState().runtime.inventoryCount),v.runtime.inventoryCount);
+     }else assert.equal(v.popup,false);
+     if(captured){won=true;break;}
+    }
+    assert.ok(won,'No real manual toy win after qualified browser aims: '+name);
    }
    assert.equal(errors.length,0,errors.join('\n'));assert.ok(requests.every(u=>u.startsWith(origin)||u.startsWith('data:')||u.startsWith('blob:')));console.log('C7_BROWSER_PASS '+JSON.stringify({name,level,templates:v.resources.templates,prizes:v.physics.remaining,fillers:v.physics.fillers,captures:v.physics.captured.length,popup:v.popup,compact:true}));await ctx.close();
   }
@@ -92,7 +117,7 @@ try{for(const [name,type] of [['chromium',chromium],['webkit',webkit]]){
     assert.equal(await p.locator('.claw-win-card:not(.claw-win-filler)').count(),receipt.prizes);assert.equal(await p.locator('.claw-win-filler').count(),receipt.fillers?1:0);
     for(const attr of ['prizes','fillers','total'])assert.equal(await p.locator('#claw-win-summary').getAttribute('data-'+attr),String(receipt[attr]));
     const b=await p.locator('#claw-win-done').boundingBox();assert.ok(b&&b.y>=0&&b.y+b.height<=844);
-    await p.locator('#claw-win').screenshot({path:'game-c7-proof/'+name+'-popup-'+key+'.png'});
+    await p.locator('#claw-win').screenshot({path:'game-c7-proof/'+name+'-popup-'+key+'.png',animations:'disabled'});
     await p.locator('#claw-win-done').tap();await p.waitForFunction(()=>!document.getElementById('claw-win').open);assert.equal(await p.evaluate(r=>testPopup.show(r),receipt),false);
     console.log('C7_R2_POPUP_PASS '+JSON.stringify({name,key,prizes:receipt.prizes,fillers:receipt.fillers,total:receipt.total,physicalReceipt:!!proof.cases[key]}));
    }finally{await ctx.close()}

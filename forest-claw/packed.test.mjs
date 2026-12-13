@@ -51,5 +51,41 @@ test('R2 real physical multiple and mixed captures; committed result counts ever
  }
  console.log('C7_R2_PHYSICAL_CASES '+JSON.stringify(Object.fromEntries(Object.entries(found).map(([k,v])=>[k,{seed:v.seed,x:v.x,z:v.z,captures:v.captures,fillers:v.fillers}]))));
  assert.ok(found.multi,'No real multiple-prize capture found');assert.ok(found.mixed,'No real mixed prize/filler capture found');
- mkdirSync('game-c7-proof',{recursive:true});writeFileSync('game-c7-proof/manual-win.json',JSON.stringify({...found.multi,cases:found}));console.log('C7_REAL_WIN '+JSON.stringify({seed:found.multi.seed,x:found.multi.x,z:found.multi.z,captures:found.multi.captures,fillers:found.multi.fillers}));
+ // The live browser drives one axis at a time and may idle while WebGL loads.
+ // Select physically verified, tolerant aims for that path independently of
+ // the exact multi/mixed receipt cases. Never adjust the game or capture rules.
+ const candidates=[];
+ function probe(seed,x,z,wait,dx,dz,speed){
+  const q=createPackedRig(forest,seed);try{
+   for(let i=0;i<wait;i++)q.tick();
+   for(const [axis,target] of [['x',x+dx],['z',z+dz]]){
+    for(let i=0;i<400&&Math.abs(q[axis]-target)>1e-6;i++){
+     const a=Math.max(-speed,Math.min(speed,(target-q[axis])/(.78*DT)));
+     q.tick(axis==='x'?a:0,axis==='z'?a:0);
+    }
+    assert.ok(Math.abs(q[axis]-target)<.001,'probe target unreachable');
+   }
+   for(let i=0;i<12;i++)q.tick();
+   assert.ok(q.drop());finish(q);safe(q);
+   return q.captured.length;
+  }finally{q.dispose()}
+ }
+ // Prioritize centerline targets to minimize input time in software WebGL.
+ for(const seed of [7,17,31,53,71,97]){
+  for(const [x,z] of [[.4,0],[.7,0],[.98,0],[.25,0],[.4,.48],[.4,-.48],[.98,.49],[.98,-.49]]){
+   const trials=[[60,0,0,.7],[180,.025,0,.6],[360,-.025,0,.7],[120,0,.025,.5],[240,0,-.025,.6]];
+   const wins=[];
+   for(const [wait,dx,dz,speed] of trials){
+    wins.push(probe(seed,x,z,wait,dx,dz,speed));
+    if(wins.length===1&&wins[0]===0)break;
+   }
+   if(wins.length===trials.length&&wins.filter(Boolean).length>=4)candidates.push({seed,x,z,wins});
+   if(candidates.length>=3&&candidates.some(c=>c.wins.every(Boolean)))break;
+  }
+  if(candidates.length>=3&&candidates.some(c=>c.wins.every(Boolean)))break;
+ }
+ candidates.sort((a,b)=>b.wins.filter(Boolean).length-a.wins.filter(Boolean).length||Math.abs(a.z)-Math.abs(b.z));
+ console.log('C7_R2_BROWSER_AIMS '+JSON.stringify(candidates));
+ assert.ok(candidates.length,'No tolerant real physical browser aim found');
+ mkdirSync('game-c7-proof',{recursive:true});writeFileSync('game-c7-proof/manual-win.json',JSON.stringify({...found.multi,cases:found,browserAims:candidates.slice(0,3)}));console.log('C7_REAL_WIN '+JSON.stringify({seed:found.multi.seed,x:found.multi.x,z:found.multi.z,captures:found.multi.captures,fillers:found.multi.fillers}));
 });
