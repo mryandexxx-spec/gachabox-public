@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "head": "40bc09b746becb7fbc0ed9b6a5dc018d67938176",
+  "head": "9ef7615a9a4bacc07aaa14f2d8361c7e780f5817",
   "kind": "public-preview",
   "files": {
     "README.txt": {
@@ -452,32 +452,36 @@
       "sha256": "c5d2b5cd0d573450c12cfcbc799fa3f20244c18029f690b09a3ea30e7df4428d"
     },
     "boxes.html": {
-      "bytes": 3928,
-      "sha256": "9c24da4a15ca2b83f94c7e8d0d27eb66a316a37f8df5f7570fbacffdf6a70b21"
+      "bytes": 3943,
+      "sha256": "8e54856468f509bd3fc283bacb0445219276beda5a1e1f225fe81b1d3741a2b2"
     },
     "boxes.js": {
-      "bytes": 769020,
-      "sha256": "83f6963eb189932aac68d6fa8a08ac784b1f33cff2be49910e3929e01da727c1"
+      "bytes": 850426,
+      "sha256": "c1b299a58770364f73ade4f7a5782747e1cb73deab80782489b72739faab5b1d"
     },
     "boxes.js.LEGAL.txt": {
       "bytes": 188,
       "sha256": "cc7cc7e2f53d5db0235ab2226e85fc6e91655161573b39813b41bb00e5919674"
     },
     "build-meta.json": {
-      "bytes": 3166,
-      "sha256": "c8db8fa55ade6ca454d57123664d0a9b29602cd2140c7c5b8921fa014214de91"
+      "bytes": 2738,
+      "sha256": "55881b85e8cee5228a322286c8ce07e7cf6dfb2a50018219e97c33bc5bba3107"
+    },
+    "claw-win.css": {
+      "bytes": 2432,
+      "sha256": "0540c6b22c5fdb3c6f71a9d9256472d207d319acf5fbac5d10d26f0d90dd0e9b"
     },
     "claw.css": {
       "bytes": 6144,
       "sha256": "e4962203b4e757ac5c41f50a5852fa500816ab41b4e92227574473c570464aaa"
     },
     "claw.html": {
-      "bytes": 3555,
-      "sha256": "9aa2ae0453b64f156f915d9427a398ea1a249be9d5cca27fc11a4db821aceb21"
+      "bytes": 3699,
+      "sha256": "7d02a7185d907e21ceb93f2afb618eaefbdc583820292172ea3f854b3808f7f9"
     },
     "claw.js": {
-      "bytes": 5111346,
-      "sha256": "5d0759493b4cb72aeb4cc88ff0c989c2eb3ba02bf2d63852e10f51a9b151c093"
+      "bytes": 5191518,
+      "sha256": "0715cf5ae280d3271428e33bd97507ffaba45c8658f08b33427182abb92e14c4"
     },
     "claw.js.LEGAL.txt": {
       "bytes": 188,
@@ -500,16 +504,16 @@
       "sha256": "2826ebb637e3596462d1a354529e56e3bdd15626d78d88c64c04df4fb9a02738"
     },
     "hub.js": {
-      "bytes": 132129,
-      "sha256": "90bb5185f96cacebaf8d0b07f72309f0efad656ae36b22e9c02b82ef653ba6d6"
+      "bytes": 213513,
+      "sha256": "334522fa7649ccf6accfa4aaa5f7702494df55550c7364feeb399a5172702133"
     },
     "icon.svg": {
       "bytes": 583,
       "sha256": "ff17cebd18f98f12fd08923616f933f729dea37f6b7df9af2addc4d7c3d151cf"
     },
     "index.html": {
-      "bytes": 7938,
-      "sha256": "94c97b6708bf9a27b04162fcee331041565876b08bb8ce76257e8067de92f072"
+      "bytes": 7953,
+      "sha256": "0e34eaba3c3ea6b8967668e76e93d14f8a0929e7a36a4f07ae50c9056314f543"
     },
     "licenses/ORIGINAL-ASSETS.txt": {
       "bytes": 471,
@@ -536,12 +540,12 @@
       "sha256": "433825e7e7e95ec6b0f5172ecbf71c517489f1ae7c412de6534ce8490698147a"
     },
     "room.html": {
-      "bytes": 8838,
-      "sha256": "7c19e888e81eb1cdafcf680f154a53db752c00d0b481e77c2e242d8682340be8"
+      "bytes": 8853,
+      "sha256": "a6b4f7b1d5296c89f51596fbc77d1f3769f1db1510eb0f6baa4d886af78ccdea"
     },
     "room.js": {
-      "bytes": 811969,
-      "sha256": "c99116f3188e0917acfbed43599ef9d2ba3546adb2d2cf660d821c15ecbed9ff"
+      "bytes": 893351,
+      "sha256": "f6d2fa6e3a79c3f148646bd6cbd343f17d5184e08be2b757df405d85718c2d34"
     },
     "room.js.LEGAL.txt": {
       "bytes": 188,
