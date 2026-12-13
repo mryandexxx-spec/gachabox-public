@@ -29,7 +29,27 @@ try{for(const [name,type] of [['chromium',chromium],['webkit',webkit]]){
    await p.goto(origin+'/');await ready();p.once('dialog',d=>d.accept());await p.locator('#save-file').setInputFiles({name:'save.json',mimeType:'application/json',buffer:Buffer.from(save)});await wait(count=>Number(document.getElementById('game-count').textContent)===count,level===1?0:4);
    await Promise.all([p.waitForURL('**/claw.html'),p.locator('[data-game-route="claw.html"]').tap()]);await ready();assert.ok(await fit());
    let v=await p.evaluate(()=>gameClawState());assert.equal(v.physics.total,33);assert.equal(v.physics.remaining,level===1?20:24);assert.equal(v.physics.fillers,level===1?13:9);assert.equal(v.resources.templates,level===1?5:24);assert.equal(v.physics.divider,.68);assert.equal(v.popup,false);assert.ok(!requests.some(u=>u.includes('/moon-deer/')));assert.ok(!requests.some(u=>u.includes('/detail.glb')));if(level===1)assert.ok(!requests.some(u=>u.includes('/fan-')));
+   // A ready flag and instantiated mesh roots are not proof of composited WebGL pixels.
+   // Observe two consecutive nonblank screenshots without manual render, input or resize.
+   const paintSamples=[];let consecutive=0;
+   for(let i=0;i<12;i++){
+    if(i)await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    const bytes=await p.locator('#view').screenshot({timeout:10000});
+    const sample=await p.evaluate(async encoded=>{
+     const image=new Image();image.src='data:image/png;base64,'+encoded;await image.decode();
+     const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
+     const c=canvas.getContext('2d');c.drawImage(image,0,0,64,64);const pixels=c.getImageData(0,0,64,64).data;
+     const colors=new Map();let total=0;
+     for(let y=9;y<55;y++)for(let x=5;x<59;x++){const k=(y*64+x)*4,key=(pixels[k]<<16)|(pixels[k+1]<<8)|pixels[k+2];colors.set(key,(colors.get(key)||0)+1);total++;}
+     return {colors:colors.size,coverage:1-Math.max(...colors.values())/total};
+    },bytes.toString('base64'));
+    const valid=sample.colors>=80&&sample.coverage>=.15;paintSamples.push({...sample,valid});
+    consecutive=valid?consecutive+1:0;
+    if(consecutive>=2){await p.locator('#view').screenshot({path:'game-c7-proof/'+name+'-level'+level+'-canvas.png'});break;}
+   }
+   console.log('C7_FIRST_PAINT '+JSON.stringify({name,level,samples:paintSamples}));
    await p.screenshot({path:'game-c7-proof/'+name+'-level'+level+'.png'});
+   assert.ok(consecutive>=2,'No actual composited claw scene: '+name+' L'+level);
    if(level===1){
     const move=async(axis,target)=>{
      const pos=()=>p.evaluate(a=>gameClawState().physics[a],axis),r=await p.locator('#joystick').boundingBox(),cx=r.x+r.width/2,cy=r.y+r.height/2;
