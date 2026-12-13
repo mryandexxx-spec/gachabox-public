@@ -125,7 +125,16 @@ async function boot(){
    if($('refill').disabled||stopped)return;
    await refreshField();
   });
-  observer=new ResizeObserver(()=>view?.resize());observer.observe($('view'));
+  const canvas=$('view');
+  observer=new ResizeObserver(()=>{
+   // Do not clear the packed scene's already rendered framebuffer on the
+   // observer's initial redundant notification. Real size changes still resize.
+   if(IS_SERIES){
+    const dpr=Math.min(window.devicePixelRatio||1,1.5);
+    if(canvas.width===Math.floor(Math.max(1,canvas.clientWidth)*dpr)&&canvas.height===Math.floor(Math.max(1,canvas.clientHeight)*dpr))return;
+   }
+   view?.resize();
+  });observer.observe(canvas);
   window.gameClawState=()=>({physics:rig.diagnostics(),runtime:claw.status,resources:view?.resources(),visual:view?.inspect(),popup:!!popup?.open});
   hud();ready();frameId=requestAnimationFrame(frame);
  }catch(e){if(!isLeaving()){failure(e);$('phase').textContent='Ошибка запуска';$('note').textContent=String(e?.message??e)}}
