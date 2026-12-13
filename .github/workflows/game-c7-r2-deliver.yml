@@ -1,0 +1,91 @@
+name: GACHA-06 C7 R2 exact runtime delivery
+on:
+  push:
+    branches:
+      - delivery/gacha-c7-r2-runtime
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: gachabox-c7-runtime-delivery
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'mryandexxx-spec/gachabox-public' && github.ref == 'refs/heads/delivery/gacha-c7-r2-runtime'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          fetch-depth: 1
+      - name: Fetch exact successful qualification artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "61b6a488707c116e2bd2b65330fa3d69a1d2afaf"
+          test "$(git rev-parse HEAD:game-c6)" = "c2f1816a388e405f914c9543404f939ee43ffc49"
+          test "$(git hash-object game-c6/RELEASE-INDEX.json)" = "f241dba022fc817fb78437a8099399f604e84bdf"
+          gh api repos/mryandexxx-spec/gachabox-public/actions/runs/49055657575 --jq '[.head_sha,.status,.conclusion] | @tsv' > "$RUNNER_TEMP/c7-run.txt"
+          test "$(cat "$RUNNER_TEMP/c7-run.txt")" = "$(printf '2a5d2a39fa37e6ba3314c8a682ecf8bf26ddcb58\tcompleted\tsuccess')"
+          curl --fail --silent --show-error --location --retry 2 --connect-timeout 15 --max-time 100 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/mryandexxx-spec/gachabox-public/actions/artifacts/16651283747/zip -o "$RUNNER_TEMP/c7-runtime.zip"
+          echo "a7bb5e26f761391e13d076a6b6a8145edc057eeb0add68f41da6ca9597164043  $RUNNER_TEMP/c7-runtime.zip" | sha256sum -c -
+      - name: Verify entire old and new release, apply runtime files only
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib, json, os, pathlib, zipfile
+          root = pathlib.Path('game-c6')
+          old_head = '9ef7615a9a4bacc07aaa14f2d8361c7e780f5817'
+          head = '2a5d2a39fa37e6ba3314c8a682ecf8bf26ddcb58'
+          changed = {'boxes.html','boxes.js','build-meta.json','claw-win.css','claw.html','claw.js','hub.js','index.html','room.html','room.js'}
+          legal = {'boxes.js.LEGAL.txt','claw.js.LEGAL.txt','room.js.LEGAL.txt'}
+          def row(b):
+              return {'bytes': len(b), 'sha256': hashlib.sha256(b).hexdigest()}
+          def actual():
+              return {str(p.relative_to(root)) for p in root.rglob('*') if p.is_file()}
+          old = json.loads((root/'RELEASE-INDEX.json').read_bytes())
+          assert old['head']==old_head and len(old['files'])==137
+          assert actual()==set(old['files'])|{'RELEASE-INDEX.json'}
+          for path, spec in old['files'].items():
+              assert row((root/path).read_bytes())==spec, path
+          with zipfile.ZipFile(pathlib.Path(os.environ['RUNNER_TEMP'])/'c7-runtime.zip') as z:
+              assert z.testzip() is None
+              assert len(z.namelist())==14 and set(z.namelist())==changed|legal|{'RELEASE-INDEX.json'}
+              files={p:z.read(p) for p in z.namelist()}
+          assert files['RELEASE-INDEX.json']
+          new=json.loads(files['RELEASE-INDEX.json'])
+          assert new['head']==head and len(new['files'])==137
+          assert set(new['files'])==set(old['files'])
+          delta = {p for p,v in new['files'].items() if old['files'].get(p)!=v}
+          assert {'claw-win.css','claw.js','claw.html','build-meta.json'} <= delta <= changed
+          for p,b in files.items():
+              if p!='RELEASE-INDEX.json':
+                  assert row(b)==new['files'][p], p
+          m=json.loads(files['build-meta.json'])
+          prev=json.loads((root/'build-meta.json').read_bytes())
+          assert m['head']==head and m['baseHead']==old_head
+          for k in ('ruleset','saveVersion','oddsVersion','seriesCounts','contentSha256','provisionalBalance','verifiedAssetCount','reviewOnly','releaseKind','assetBindings'):
+              assert m[k]==prev[k], k
+          assert m['saveVersion']==5 and m['verifiedAssetCount']==108
+          assert m['claw']=={'objects':43,'minPrizes':30,'divider':0.68,'profiles':25,'winPopup':True,'countsFillers':True}
+          for p in delta|{'RELEASE-INDEX.json'}:
+              (root/p).write_bytes(files[p])
+          assert actual()==set(new['files'])|{'RELEASE-INDEX.json'}
+          for p,v in new['files'].items():
+              assert row((root/p).read_bytes())==v, p
+          print('C7_DELIVERY_PASS: 137 indexed files; 108 assets and content unchanged; runtime/index paths only; save v5', sorted(delta))
+          PY
+          git add -A -- game-c6
+          test "$(git diff --cached --name-only | wc -l)" -ge 5
+          test "$(git diff --cached --name-only | wc -l)" -le 11
+          if git diff --cached --name-only | grep -v '^game-c6/'; then exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "C7 exact qualified runtime: 2a5d2a39fa37e6ba3314c8a682ecf8bf26ddcb58"
+          git push origin HEAD:gh-pages
+          echo "C7_PAGES_COMMIT $(git rev-parse HEAD)"
+          echo "C7_PAGES_TREE $(git rev-parse HEAD:game-c6)"
