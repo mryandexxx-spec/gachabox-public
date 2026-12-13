@@ -1,6 +1,6 @@
 import * as ForestFixture from '../forest-box/core.mjs';
 import * as ForestB from './forest-b.mjs';
-import {FIXTURE_RULESET,ECONOMY_RULESET,COLLECTION_RULESET,INCOME_RULESET,ACTIVITIES_RULESET,SERIES_RULESET,FIXTURE,rulesFor} from './economy.mjs';
+import {FIXTURE_RULESET,ECONOMY_RULESET,COLLECTION_RULESET,INCOME_RULESET,ACTIVITIES_RULESET,SERIES_RULESET,CLAW_BOX_RULESET,FIXTURE,rulesFor} from './economy.mjs';
 import * as legacyCollector from './collection.mjs';
 import {seriesRegistry} from '../game-series/registry.mjs';
 import {profileFor,eligiblePrizes} from '../game-series/claw-stock.mjs';
@@ -12,11 +12,11 @@ export const SCHEMA=1, RULESET=FIXTURE_RULESET, MAX_SAVE_BYTES=4*1024*1024, MAX_
 // One implementation, two immutable versioned rulesets; default exports
 // deliberately keep the admitted fixture API and its exact save contract.
 function createCore(RULESET,registry=seriesRegistry){
- const multi=RULESET===SERIES_RULESET;
+ const cartons=RULESET===CLAW_BOX_RULESET,multi=RULESET===SERIES_RULESET||cartons;
  const {initialRoom,validateRoom,roomTransition,roomView}=multi?legacyRoom.createRoomLogic(registry):legacyRoom;
  const {collectorFacts,updateCollector,disposeCopies,replayCollection,collectionPlayerView}=multi?legacyCollector.createCollectionLogic(registry):legacyCollector;
  const rules=rulesFor(RULESET),playing=RULESET===ACTIVITIES_RULESET||multi,earning=RULESET===INCOME_RULESET||playing,collecting=RULESET===COLLECTION_RULESET||earning,economic=RULESET===ECONOMY_RULESET||collecting,F=economic?ForestB:ForestFixture;
- const SCHEMA=multi?5:playing?4:earning?3:collecting?2:1,saveVersion=SCHEMA;
+ const SCHEMA=cartons?6:multi?5:playing?4:earning?3:collecting?2:1,saveVersion=SCHEMA;
 const fail=code=>{throw Error(code)},ok=(v,c)=>{if(!v)fail(c)};
 const keys=(o,k)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===k.length&&k.every(x=>Object.hasOwn(o,x));
 const int=v=>Number.isSafeInteger(v)&&v>=0;
@@ -57,7 +57,12 @@ function validateUnlocks(s){
  ok(eq(s.unlocks,[F.SERIES_ID,...series])&&eq(Object.keys(s.extraSeries).sort(),[...series].sort()),'SERIES_UNLOCKS');
  ok(eq(s.receipts.filter(r=>JSON.parse(r.fingerprint).type==='series-unlock').map(r=>r.id),order),'SERIES_UNLOCK_RECEIPT_ORDER');
 }
+const isCarton=p=>p?.kind==='box';
 function validatePrize(p){
+ if(cartons&&isCarton(p)){
+  ok(keys(p,['bodyId','kind','seriesId','catalogVersion'])&&name(p.bodyId)&&typeof p.seriesId==='string','INVALID_CARTON');
+  ok(registry.get(p.seriesId).definition.catalogVersion===p.catalogVersion,'CARTON_BINDING');return p;
+ }
  ok(keys(p,['bodyId','catalogId','assetId','assetVersion'])&&name(p.bodyId),'INVALID_PRIZE');
  const a=asset(p.catalogId);
  ok((multi?!!profileFor(p.catalogId,registry):seriesOf(p.catalogId)===F.SERIES_ID&&['owl','mushroom-postman'].includes(a.assetId))&&p.assetId===a.assetId&&p.assetVersion===a.assetVersion,'PRIZE_BINDING');
@@ -84,9 +89,9 @@ function validateClawHistory(s){
   if(at!==undefined)first.set(i.catalogId,Math.min(first.get(i.catalogId)??Infinity,at))}
  for(const [i,a] of s.attempts.entries()){
   const start=starts[i];ok(start.command.generation===a.generation&&eq(start.command.stock,a.stock),'CLAW_START_HISTORY');
-  for(const p of a.stock){const seriesId=seriesOf(p.catalogId),row=registry.get(seriesId).itemById(p.catalogId);
+  for(const p of a.stock){const seriesId=isCarton(p)?p.seriesId:seriesOf(p.catalogId);
    ok(start.unlocked.has(seriesId),'PRIZE_SERIES_LOCKED');
-   if(row.rarity==='secret')ok((first.get(p.catalogId)??Infinity)<start.n,'PRIZE_SECRET_HIDDEN');
+   if(!isCarton(p)&&registry.get(seriesId).itemById(p.catalogId).rarity==='secret')ok((first.get(p.catalogId)??Infinity)<start.n,'PRIZE_SECRET_HIDDEN');
   }
  }
 }
@@ -94,11 +99,57 @@ function provenanceKey(p){return p.kind==='box'?'box:'+p.boxId:p.kind==='exchang
 function expectedSources(s){
  const map=new Map();
  for(const x of boxSets(s))for(const b of x.core.publicView(x.session).collection)map.set('box:'+b.sourceBoxId,b.catalogId);
- for(const a of s.attempts)for(const p of a.captures)map.set('claw:'+a.id+':'+p.bodyId,p.catalogId);
+ for(const a of s.attempts)for(const p of a.captures)if(!isCarton(p))map.set('claw:'+a.id+':'+p.bodyId,p.catalogId);
  return map;
 }
+// The existing box stages and hidden commitments remain authoritative.
+function earnedFacts(s){
+ const first=new Map(),paid=new Set(),revealed=new Set(),done=new Set();
+ for(const [index,r] of s.receipts.entries()){
+  const c=JSON.parse(r.fingerprint);
+  if(c.type==='capture')for(const p of c.prizes??[]){const key=c.attemptId+':'+p.bodyId;if(!first.has(key))first.set(key,{id:r.id,index,generation:c.generation,prize:p})}
+  if(c.type==='box'){
+   if(c.action==='acquire')paid.add(c.boxId);
+   if(c.action==='skip'||c.action==='reveal')revealed.add(c.boxId);
+   if(c.action==='leave'&&revealed.has(c.boxId))done.add(c.boxId);
+  }
+ }
+ return {first,paid,done};
+}
+function earnedBoxStage(s,e){
+ const x=boxSets(s).find(x=>x.id===e.seriesId);
+ ok(x,'EARNED_BOX_SERIES');
+ const b=x.session.boxes.find(b=>x.core.boxId(x.session,b.serial)===e.boxId);
+ ok(b&&b.serial>6&&b.stage!=='shelf','EARNED_BOX_IDENTITY');
+ return {stage:b.stage,active:x.session.active===b.serial};
+}
+function validateEarnedBoxes(s){
+ ok(arr(s.earnedBoxes),'EARNED_BOX_LEDGER');
+ const captures=s.attempts.flatMap(a=>a.captures.filter(isCarton).map(p=>({a,p})));
+ ok(captures.length===s.earnedBoxes.length,'EARNED_BOX_CONSERVATION');
+ const f=earnedFacts(s),ids=new Set();let order=-1;
+ for(const [i,e] of s.earnedBoxes.entries()){
+  const {a,p}=captures[i],receipt=f.first.get(a.id+':'+p.bodyId);
+  ok(keys(e,['attemptId','bodyId','seriesId','boxId','receiptId'])&&e.attemptId===a.id&&e.bodyId===p.bodyId&&e.seriesId===p.seriesId&&typeof e.boxId==='string'&&!ids.has(e.boxId),'EARNED_BOX_BINDING');
+  ok(receipt&&receipt.id===e.receiptId&&receipt.generation===a.generation&&eq(receipt.prize,p)&&receipt.index>=order,'EARNED_BOX_RECEIPT');
+  ok(!f.paid.has(e.boxId),'EARNED_BOX_PAID_CONFLICT');
+  const stage=earnedBoxStage(s,e);ok(!f.done.has(e.boxId)||stage.stage==='revealed','EARNED_BOX_STAGE');
+  ids.add(e.boxId);order=receipt.index;
+ }
+ return ids;
+}
+function earnedView(s){
+ const f=earnedFacts(s);
+ return s.earnedBoxes.map(e=>({...clone(e),...earnedBoxStage(s,e),complete:f.done.has(e.boxId)}));
+}
+function awardCarton(s,a,p,draw,id){
+ const series=registry.get(p.seriesId),extra=p.seriesId!==F.SERIES_ID,rec=extra?s.extraSeries[p.seriesId]:null;
+ const {session,boxId}=series.core.awardSealed(extra?rec.session:s.box,draw);
+ if(extra)s.extraSeries[p.seriesId]={...rec,session};else s.box=session;
+ s.earnedBoxes.push({attemptId:a.id,bodyId:p.bodyId,seriesId:p.seriesId,boxId,receiptId:id});
+}
 function validateState(s){
- ok(keys(s,['schema','ruleset','profileId','revision','wallet','box','inventory','layout','attempts','rewardClaims','unlocks','progress','discovered','receipts',...(economic?['oddsVersion']:[]),...(collecting?['history','disposals']:[]),...(earning?['incomeEvents']:[]),...(playing?['rounds']:[]),...(multi?['extraSeries','seriesUnlocks','displayTheme']:[])])&&s.schema===SCHEMA&&s.ruleset===RULESET&&profile(s.profileId)&&int(s.revision),'INVALID_STATE');
+ ok(keys(s,['schema','ruleset','profileId','revision','wallet','box','inventory','layout','attempts','rewardClaims','unlocks','progress','discovered','receipts',...(economic?['oddsVersion']:[]),...(collecting?['history','disposals']:[]),...(earning?['incomeEvents']:[]),...(playing?['rounds']:[]),...(multi?['extraSeries','seriesUnlocks','displayTheme']:[]),...(cartons?['earnedBoxes']:[])])&&s.schema===SCHEMA&&s.ruleset===RULESET&&profile(s.profileId)&&int(s.revision),'INVALID_STATE');
  if(economic)ok(s.oddsVersion===rules.oddsVersion,'ODDS_VERSION');
  ok(keys(s.wallet,['coins','tokens'])&&int(s.wallet.coins)&&int(s.wallet.tokens),'INVALID_WALLET');
  ok(arr(s.inventory)&&arr(s.attempts)&&arr(s.receipts)&&arr(s.discovered)&&arr(s.rewardClaims),'STATE_LIMIT');
@@ -121,7 +172,9 @@ function validateState(s){
   for(const p of a.captures){ok(a.stock.some(x=>eq(x,p)),'CAPTURE_NOT_IN_STOCK');const k=a.generation+':'+p.bodyId;ok(!captured.has(k),'BODY_ALREADY_CAPTURED');captured.add(k)}
  }
  ok(pending<=1,'MULTIPLE_PENDING');
- const acquisitionCost=boxSets(s).reduce((sum,x)=>sum+x.session.boxes.filter(b=>b.stage!=='shelf').length*x.cost,0);ok(int(acquisitionCost),'WALLET_CONSERVATION');
+ if(cartons)ok(arr(s.earnedBoxes),'EARNED_BOX_LEDGER');
+ const earnedIds=new Set(cartons?s.earnedBoxes.map(e=>e?.boxId):[]);
+ const acquisitionCost=boxSets(s).reduce((sum,x)=>sum+x.session.boxes.filter(b=>b.stage!=='shelf'&&(!cartons||!earnedIds.has(x.core.boxId(x.session,b.serial)))).length*x.cost,0);ok(int(acquisitionCost),'WALLET_CONSERVATION');
  const sources=expectedSources(s),seen=new Set(),discovered=new Set(),history=collecting?s.history:s.inventory;
  let originals=0;
  for(const [n,i] of history.entries()){
@@ -137,6 +190,7 @@ function validateState(s){
  ok(eq(s.discovered,[...discovered]),'INVALID_DISCOVERY');
  const ids=new Set();
  for(const r of s.receipts){ok(keys(r,['id','fingerprint'])&&name(r.id)&&!ids.has(r.id)&&typeof r.fingerprint==='string'&&r.fingerprint.length<=16384,'INVALID_RECEIPT');ids.add(r.id);let c;try{c=JSON.parse(r.fingerprint)}catch{fail('INVALID_RECEIPT')}ok(c&&typeof c.type==='string'&&canonical(c)===r.fingerprint,'INVALID_RECEIPT')}
+ if(cartons)validateEarnedBoxes(s);
  if(multi){validateUnlocks(s);validateClawHistory(s);ok(s.displayTheme==='standard'||s.unlocks.includes(s.displayTheme)&&!!registry.displayFor(s.displayTheme),'DISPLAY_THEME')}
  let creditCoins=0,creditTokens=0;
  if(collecting){
@@ -159,6 +213,7 @@ function newGame({profileId='game-'+globalThis.crypto.randomUUID(),draw}={}){
  if(earning)s.incomeEvents=[];
  if(playing)s.rounds=[];
  if(multi){s.extraSeries={};s.seriesUnlocks=[];s.displayTheme='standard'}
+ if(cartons)s.earnedBoxes=[];
  s.layout=initialRoom(roomState(s));return validateState(s);
 }
 function grant(s,catalogId,provenance){
@@ -170,6 +225,9 @@ function boxCommand(s,c,draw){
  ok(keys(c,['type','action','boxId'])||multi&&keys(c,['type','action','boxId','seriesId'])&&typeof c.seriesId==='string','INVALID_COMMAND');
  const id=c.seriesId??F.SERIES_ID;
  const extra=id!==F.SERIES_ID;ok(!extra||multi&&Object.hasOwn(s.extraSeries,id),'SERIES_LOCKED');
+ if(cartons){const entries=earnedView(s),entry=entries.find(e=>e.boxId===c.boxId);
+  if(entry){ok(entry.seriesId===id&&c.action!=='acquire','EARNED_BOX_NOT_PURCHASE');if(!entry.complete&&c.action!=='leave')ok(entries.find(e=>!e.complete)?.boxId===entry.boxId,'EARNED_BOX_QUEUE')}
+ }
  const rec=extra?s.extraSeries[id]:null,core=extra?registry.get(id).core:F,session=extra?rec.session:s.box;
  if(collecting&&c.action==='resume'&&s.history.some(i=>i.provenance.kind==='box'&&i.provenance.boxId===c.boxId))ok(s.inventory.some(i=>i.provenance.kind==='box'&&i.provenance.boxId===c.boxId),'UNOWNED_INSTANCE');
  const next=core.transition(session,{type:c.action,boxId:c.boxId},draw);
@@ -191,7 +249,7 @@ function transition(s,c,draw,id,today){
  }
  case 'start':{
   ok(keys(c,['type','generation','stock'])&&name(c.generation),'INVALID_COMMAND');validateStock(c.stock);ok(!active(s),'ATTEMPT_ACTIVE');
-  if(multi){const allowed=new Set(eligiblePrizes(registry,s.unlocks,s.discovered));ok(c.stock.every(p=>allowed.has(p.catalogId)),'PRIZE_NOT_AVAILABLE')}
+  if(multi){const allowed=new Set(eligiblePrizes(registry,s.unlocks,s.discovered));ok(c.stock.every(p=>isCarton(p)?cartons&&s.unlocks.includes(p.seriesId):allowed.has(p.catalogId)),'PRIZE_NOT_AVAILABLE')}
   debit(s,'tokens',rules.clawCost);
   s.attempts.push({id:attemptId(s,s.attempts.length+1),generation:c.generation,stock:clone(c.stock),captures:[],status:'pending'});break;
  }
@@ -202,7 +260,7 @@ function transition(s,c,draw,id,today){
    const old=a.captures.find(x=>x.bodyId===p.bodyId);
    if(old){ok(eq(old,p),'CAPTURE_CONFLICT');continue}
    ok(a.status==='pending'&&a.stock.some(x=>eq(x,p)),'CAPTURE_NOT_ELIGIBLE');
-   a.captures.push(clone(p));grant(s,p.catalogId,{kind:'claw',attemptId:a.id,bodyId:p.bodyId});
+   a.captures.push(clone(p));if(isCarton(p))awardCarton(s,a,p,draw,id);else grant(s,p.catalogId,{kind:'claw',attemptId:a.id,bodyId:p.bodyId});
   }break;
  }
  case 'settle':{
@@ -257,7 +315,7 @@ function playerView(s,{today}={}){
  box:projectBox(box,collecting?F.publicOdds(new Set(s.discovered)):null),inventory:clone(s.inventory),
  ...(multi?{series:registry.playerView(allSessions(s),s.profileId,s.history).map(v=>v.unlocked?{...v,box:projectBox(v.box)}:v)}:{}),
  room:roomView(roomState(s)),unlocks:clone(s.unlocks),progress:clone(s.progress),discovered:clone(s.discovered),
- pending:active(s)?clone(active(s)):null,...(collecting?{collector:collectionPlayerView(s)}:{}),...(earning?{income:incomeView(s,today??localDate())}:{}),...(playing?{activities:activityView(s)}:{})};
+ pending:active(s)?clone(active(s)):null,...(cartons?{earnedBoxes:earnedView(s),earnedQueue:earnedView(s).filter(e=>!e.complete)}:{}),...(collecting?{collector:collectionPlayerView(s)}:{}),...(earning?{income:incomeView(s,today??localDate())}:{}),...(playing?{activities:activityView(s)}:{})};
 }
 function encodeSave(s){validateState(s);const v=JSON.stringify({format:'gachabox-save',version:saveVersion,state:s});ok(size(v)<=MAX_SAVE_BYTES,'SAVE_LIMIT');return v}
 function decodeSave(v){
@@ -270,8 +328,9 @@ function decodeSave(v){
 
  return Object.freeze({newGame,validateState,applyCommand,playerView,encodeSave,decodeSave});
 }
-const fixtureCore=createCore(FIXTURE_RULESET),economyCore=createCore(ECONOMY_RULESET),collectionCore=createCore(COLLECTION_RULESET),incomeCore=createCore(INCOME_RULESET),activitiesCore=createCore(ACTIVITIES_RULESET),seriesCore=createCore(SERIES_RULESET);
+const fixtureCore=createCore(FIXTURE_RULESET),economyCore=createCore(ECONOMY_RULESET),collectionCore=createCore(COLLECTION_RULESET),incomeCore=createCore(INCOME_RULESET),activitiesCore=createCore(ACTIVITIES_RULESET),seriesCore=createCore(SERIES_RULESET),clawBoxCore=createCore(CLAW_BOX_RULESET);
 export function createSeriesGameCore(registry=seriesRegistry){return createCore(SERIES_RULESET,registry)}
+export function createClawBoxGameCore(registry=seriesRegistry){return createCore(CLAW_BOX_RULESET,registry)}
 export const {newGame,validateState,applyCommand,playerView,encodeSave,decodeSave}=fixtureCore;
 export function gameCoreForRuleset(ruleset){
  if(ruleset===FIXTURE_RULESET)return fixtureCore;
@@ -280,6 +339,7 @@ export function gameCoreForRuleset(ruleset){
  if(ruleset===INCOME_RULESET)return incomeCore;
  if(ruleset===ACTIVITIES_RULESET)return activitiesCore;
  if(ruleset===SERIES_RULESET)return seriesCore;
+ if(ruleset===CLAW_BOX_RULESET)return clawBoxCore;
  throw Error('RULESET_MISMATCH');
 }
 
@@ -325,6 +385,14 @@ export function upgradeToSeriesSave(json,core=seriesCore){
  const old=activitiesCore.decodeSave(envelope?.version===4?json:upgradeToActivitiesSave(json));
  if(old.attempts.some(a=>a.status==='pending'))throw Error('ATTEMPT_ACTIVE');
  const next={...structuredClone(old),schema:5,ruleset:SERIES_RULESET,revision:old.revision+1,extraSeries:{},seriesUnlocks:[],displayTheme:'standard'};
+ if(!Number.isSafeInteger(next.revision))throw Error('REVISION_EXHAUSTED');
+ return core.encodeSave(next);
+}
+
+// Lossless v5 -> v6 migration; no draws, grants, or profile changes.
+export function upgradeToClawBoxSave(json,registry=seriesRegistry){
+ const old=createSeriesGameCore(registry).decodeSave(json),core=createClawBoxGameCore(registry);
+ const next={...structuredClone(old),schema:6,ruleset:CLAW_BOX_RULESET,revision:old.revision+1,earnedBoxes:[]};
  if(!Number.isSafeInteger(next.revision))throw Error('REVISION_EXHAUSTED');
  return core.encodeSave(next);
 }

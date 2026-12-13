@@ -7,6 +7,7 @@ export const COLLECTION_RULESET='economy-b-collection-v2';
 export const INCOME_RULESET='economy-b-income-v3';
 export const ACTIVITIES_RULESET='economy-b-activities-v4';
 export const SERIES_RULESET='economy-b-series-v5';
+export const CLAW_BOX_RULESET='economy-b-series-claw-box-v6';
 export const FIXTURE=freeze({coins:20,tokens:8,boxCost:3,clawCost:1,rewardCoins:5,rewardTokens:2});
 export const ECONOMY_B=freeze({
  coins:50,tokens:10,boxCost:10,clawCost:1,
@@ -21,6 +22,6 @@ export const ECONOMY_B=freeze({
 });
 export function rulesFor(ruleset){
  if(ruleset===FIXTURE_RULESET)return FIXTURE;
- if(ruleset===ECONOMY_RULESET||ruleset===COLLECTION_RULESET||ruleset===INCOME_RULESET||ruleset===ACTIVITIES_RULESET||ruleset===SERIES_RULESET)return ECONOMY_B;
+ if(ruleset===ECONOMY_RULESET||ruleset===COLLECTION_RULESET||ruleset===INCOME_RULESET||ruleset===ACTIVITIES_RULESET||ruleset===SERIES_RULESET||ruleset===CLAW_BOX_RULESET)return ECONOMY_B;
  throw Error('RULESET_MISMATCH');
 }
