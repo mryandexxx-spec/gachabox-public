@@ -20,7 +20,7 @@ export class PackedRig extends ForestRig{
     const top=Math.max(.12,...near.map(q=>bounds(q).max[1]),...fillers.map(q=>q.body.translation().y+q.size[0]));
     this.addPacked(p,top+.025);
    }
-   for(let i=0;i<300;i++)this.world.step();
+   for(let i=0;i<360;i++)this.world.step();
    this.checkField();
   }catch(e){this.dispose();throw e}
  }

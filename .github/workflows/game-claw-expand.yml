@@ -22,7 +22,7 @@ jobs:
       - name: Pin already published content and install existing dependencies
         run: |
           git fetch origin gh-pages
-          git archive 1c2e14fe4053a81efa32f9bba655eb8379627504 game-c6 | tar -xf -
+          git archive 61b6a488707c116e2bd2b65330fa3d69a1d2afaf game-c6 | tar -xf -
           mv game-c6 game-c7-input
           npm ci --no-audit --no-fund
       - name: Actual Rapier contacts, stock and authoritative saved prize receipts

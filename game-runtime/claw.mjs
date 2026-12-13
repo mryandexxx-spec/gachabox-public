@@ -6,7 +6,7 @@ export async function createClawController(session,rig,{generation='rig-'+global
  controllers.add(session);
  let view;
  try{view=await session.getView();if(view.pending||rig.phase!=='idle')throw Error('RIG_NOT_READY')}catch(e){controllers.delete(session);throw e}
- let attempt=null,cursor=rig.diagnostics().captured.length,task=Promise.resolve(),busy=false,paused=false,disposed=false,fault=null,lastResult=null,earned=0,earnedItems=[];
+ let attempt=null,cursor=rig.diagnostics().captured.length,task=Promise.resolve(),busy=false,paused=false,disposed=false,fault=null,lastResult=null,earned=0,earnedItems=[],fillerBaseline=rig.diagnostics().discardedFillers??0;
  const unavailable=()=>disposed||fault||!session.active;
  function update(v){view=v;return v}
  function launch(fn,{fatal=()=>true}={}){
@@ -28,7 +28,9 @@ export async function createClawController(session,rig,{generation='rig-'+global
  async function settle(mode,confirmed=false){
   const a=attempt;
   update(await session.command({type:'settle',attemptId:a.id,generation:a.generation,mode,confirmed}));
-  lastResult={attemptId:a.id,mode,prizes:earned,items:structuredClone(earnedItems),charged:mode==='finished'||mode==='abandoned'||earned>0};
+  const fillers=(rig.diagnostics().discardedFillers??0)-fillerBaseline;
+  if(!Number.isSafeInteger(fillers)||fillers<0)throw Error('FILLER_LOG_ROLLBACK');
+  lastResult={attemptId:a.id,mode,prizes:earned,fillers,total:earned+fillers,items:structuredClone(earnedItems),charged:mode==='finished'||mode==='abandoned'||earned>0};
   attempt=null;
  }
  function start(){
@@ -36,7 +38,8 @@ export async function createClawController(session,rig,{generation='rig-'+global
   lastResult=null;earned=0;earnedItems=[];
   // No physics movement from this point until the reservation is acknowledged.
   return launch(async()=>{
-   const stock=stockFromRig(rig),baseline=rig.diagnostics().captured.length;
+   const stock=stockFromRig(rig),diagnostics=rig.diagnostics(),baseline=diagnostics.captured.length;
+   fillerBaseline=diagnostics.discardedFillers??0;
    update(await session.command({type:'start',generation,stock}));
    attempt=view.pending;cursor=baseline;
    if(!attempt||attempt.generation!==generation)throw Error('RESERVATION_MISMATCH');

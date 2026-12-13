@@ -1,4 +1,6 @@
 import {chromium,webkit} from 'playwright';
+import {build} from 'esbuild';
+import {FIELD} from './claw-stock.mjs';
 import {createServer} from 'node:http';
 import {readFile,mkdir} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
@@ -14,7 +16,12 @@ const apply=c=>{s=G.applyCommand(s,requestFor(s,c,'seed-'+(++n)),{draw:()=>0,tod
 const low=G.encodeSave(s);for(let i=0;i<4;i++){const boxId=G.playerView(s).box.shelf[i].boxId;for(const action of ['acquire','skip','leave'])apply({type:'box',action,boxId})}
 const high=G.encodeSave(s);assert.equal(s.progress.level,3);const proof=JSON.parse(await readFile('game-c7-proof/manual-win.json','utf8'));
 const root=resolve('game-c7-preview'),mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.glb':'model/gltf-binary','.png':'image/png','.svg':'image/svg+xml','.txt':'text/plain'};
-const server=createServer(async(req,res)=>{try{const path=new URL(req.url,'http://127.0.0.1').pathname,p=resolve(root,'.'+path.replace(/\/$/,'/index.html'));if(!p.startsWith(root+sep))throw Error('path');res.writeHead(200,{'Content-Type':mime[extname(p)]||'application/octet-stream','Cache-Control':'no-store'});res.end(await readFile(p))}catch{if(!res.headersSent)res.writeHead(404);res.end()}});
+// Test-only renderer of genuine Node physical receipts; never in the release tree.
+const testBundle=(await build({stdin:{contents:"import {createWinPopup} from './game-ui/claw-win.mjs'; window.testPopup=createWinPopup(()=>{});",resolveDir:process.cwd()},bundle:true,format:'esm',target:'safari17',write:false,plugins:[{name:'exact-content',setup(b){b.onResolve({filter:/^\.\/content\.mjs$/},args=>args.importer.endsWith('/game-series/registry.mjs')?{path:'./content-pack.mjs',external:true}:null)}}]})).outputFiles[0].contents;
+const server=createServer(async(req,res)=>{try{const path=new URL(req.url,'http://127.0.0.1').pathname;
+ if(path==='/__popup-test.html'){res.writeHead(200,{'Content-Type':'text/html'});res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/claw-win.css"><script type="module" src="/__popup-test.js"></script>');return}
+ if(path==='/__popup-test.js'){res.writeHead(200,{'Content-Type':'text/javascript'});res.end(testBundle);return}
+ const p=resolve(root,'.'+path.replace(/\/$/,'/index.html'));if(!p.startsWith(root+sep))throw Error('path');res.writeHead(200,{'Content-Type':mime[extname(p)]||'application/octet-stream','Cache-Control':'no-store'});res.end(await readFile(p))}catch{if(!res.headersSent)res.writeHead(404);res.end()}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
 await mkdir('game-c7-proof',{recursive:true});
 try{for(const [name,type] of [['chromium',chromium],['webkit',webkit]]){
@@ -28,7 +35,7 @@ try{for(const [name,type] of [['chromium',chromium],['webkit',webkit]]){
    const fit=()=>p.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1&&document.documentElement.scrollWidth<=innerWidth+1&&document.getElementById('game-nav').getBoundingClientRect().bottom<=innerHeight+1);
    await p.goto(origin+'/');await ready();p.once('dialog',d=>d.accept());await p.locator('#save-file').setInputFiles({name:'save.json',mimeType:'application/json',buffer:Buffer.from(save)});await wait(count=>Number(document.getElementById('game-count').textContent)===count,level===1?0:4);
    await Promise.all([p.waitForURL('**/claw.html'),p.locator('[data-game-route="claw.html"]').tap()]);await ready();assert.ok(await fit());
-   let v=await p.evaluate(()=>gameClawState());assert.equal(v.physics.total,33);assert.equal(v.physics.remaining,level===1?20:24);assert.equal(v.physics.fillers,level===1?13:9);assert.equal(v.resources.templates,level===1?5:24);assert.equal(v.physics.divider,.68);assert.equal(v.popup,false);assert.ok(!requests.some(u=>u.includes('/moon-deer/')));assert.ok(!requests.some(u=>u.includes('/detail.glb')));if(level===1)assert.ok(!requests.some(u=>u.includes('/fan-')));
+   let v=await p.evaluate(()=>gameClawState());assert.equal(v.physics.total,FIELD.total);assert.equal(v.physics.remaining,FIELD.minimumPrizes);assert.equal(v.physics.fillers,FIELD.total-FIELD.minimumPrizes);assert.equal(v.resources.templates,level===1?5:24);assert.equal(v.physics.divider,.68);assert.equal(v.popup,false);assert.ok(!requests.some(u=>u.includes('/moon-deer/')));assert.ok(!requests.some(u=>u.includes('/detail.glb')));if(level===1)assert.ok(!requests.some(u=>u.includes('/fan-')));
    // A ready flag and instantiated mesh roots are not proof of composited WebGL pixels.
    // Observe two consecutive nonblank screenshots without manual render, input or resize.
    const paintSamples=[];let consecutive=0;
@@ -68,9 +75,27 @@ try{for(const [name,type] of [['chromium',chromium],['webkit',webkit]]){
     // Real manual motion and drop. The target is from physical Node proof, not a grant command.
     await move('x',proof.x);await move('z',proof.z);await p.locator('#drop').tap();await wait(()=>gameClawState().runtime.active);await wait(()=>!gameClawState().runtime.active&&!gameClawState().runtime.busy&&gameClawState().runtime.lastResult?.mode==='finished',null,90000);
     v=await p.evaluate(()=>gameClawState());assert.equal(v.runtime.wallet.tokens,9);assert.equal(v.runtime.inventoryCount,v.physics.captured.length);assert.equal(v.runtime.lastResult.items.length,v.physics.captured.length);
-    assert.ok(v.physics.captured.length>0,'Expected actual manual win from qualified physical seed');if(v.physics.captured.length){await wait(()=>document.getElementById('claw-win').open);assert.equal(await p.locator('#claw-win .claw-win-card').count(),v.physics.captured.length);assert.ok(await p.locator('#drop').isDisabled());await p.locator('#claw-win').screenshot({path:'game-c7-proof/'+name+'-win.png'});await p.locator('#claw-win-done').tap();await wait(()=>!document.getElementById('claw-win').open);assert.equal(await p.evaluate(()=>gameClawState().runtime.inventoryCount),v.physics.captured.length)}else assert.equal(v.popup,false);
+    const result=v.runtime.lastResult;assert.equal(result.fillers,v.physics.discardedFillers);assert.equal(result.total,v.physics.captured.length+v.physics.discardedFillers);
+    assert.ok(v.physics.captured.length>0,'Expected actual manual win from qualified physical seed');await wait(()=>document.getElementById('claw-win').open);
+    assert.equal(await p.locator('#claw-win .claw-win-card:not(.claw-win-filler)').count(),result.prizes);
+    assert.equal(await p.locator('#claw-win .claw-win-filler').count(),result.fillers?1:0);
+    assert.equal(await p.locator('#claw-win-summary').getAttribute('data-total'),String(result.total));assert.equal(await p.locator('#claw-win-summary').getAttribute('data-fillers'),String(result.fillers));assert.ok(await p.locator('#drop').isDisabled());
+    await p.locator('#claw-win').screenshot({path:'game-c7-proof/'+name+'-win.png'});await p.locator('#claw-win-done').tap();await wait(()=>!document.getElementById('claw-win').open);assert.equal(await p.evaluate(()=>gameClawState().runtime.inventoryCount),v.physics.captured.length);
    }
    assert.equal(errors.length,0,errors.join('\n'));assert.ok(requests.every(u=>u.startsWith(origin)||u.startsWith('data:')||u.startsWith('blob:')));console.log('C7_BROWSER_PASS '+JSON.stringify({name,level,templates:v.resources.templates,prizes:v.physics.remaining,fillers:v.physics.fillers,captures:v.physics.captured.length,popup:v.popup,compact:true}));await ctx.close();
+  }
+  for(const key of ['multi','mixed','fillersOnly']){
+   const receipt=proof.cases[key]?.result??(key==='fillersOnly'?{attemptId:'presentation-only-filler',mode:'finished',items:[],prizes:0,fillers:2,total:2}:null);assert.ok(receipt,key);
+   const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true,isMobile:true});try{
+    const p=await ctx.newPage();await p.goto(origin+'/__popup-test.html');await p.waitForFunction(()=>!!window.testPopup);
+    assert.equal(await p.evaluate(r=>testPopup.show(r),receipt),true);assert.equal(await p.locator('#claw-win').evaluate(d=>d.open),true);
+    assert.equal(await p.locator('.claw-win-card:not(.claw-win-filler)').count(),receipt.prizes);assert.equal(await p.locator('.claw-win-filler').count(),receipt.fillers?1:0);
+    for(const attr of ['prizes','fillers','total'])assert.equal(await p.locator('#claw-win-summary').getAttribute('data-'+attr),String(receipt[attr]));
+    const b=await p.locator('#claw-win-done').boundingBox();assert.ok(b&&b.y>=0&&b.y+b.height<=844);
+    await p.locator('#claw-win').screenshot({path:'game-c7-proof/'+name+'-popup-'+key+'.png'});
+    await p.locator('#claw-win-done').tap();await p.waitForFunction(()=>!document.getElementById('claw-win').open);assert.equal(await p.evaluate(r=>testPopup.show(r),receipt),false);
+    console.log('C7_R2_POPUP_PASS '+JSON.stringify({name,key,prizes:receipt.prizes,fillers:receipt.fillers,total:receipt.total,physicalReceipt:!!proof.cases[key]}));
+   }finally{await ctx.close()}
   }
  }finally{await browser.close()}
 }}finally{await new Promise(r=>server.close(r))}

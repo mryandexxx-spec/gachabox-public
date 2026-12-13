@@ -28,7 +28,7 @@ function hud(){
  $('tries').textContent=String(d.attempts);
  $('wins').textContent=IS_SERIES?String(d.remaining)+' / '+String(d.total):String(d.remaining);
  const result=s.lastResult;
- $('result').textContent=s.fault?'Открой игру заново':result?.mode==='finished'?(result.prizes?'Поймано: '+result.prizes:'Без приза'):s.earned?'Приз сохранён':d.remaining?'Выбери игрушку':'Автомат пуст';
+ $('result').textContent=s.fault?'Открой игру заново':result?.mode==='finished'?(IS_SERIES&&result.total?'Поймано: '+result.total+' (игрушек: '+result.prizes+', пустышек: '+result.fillers+')':result.prizes?'Поймано: '+result.prizes:'Без приза'):s.earned?'Приз сохранён':d.remaining?'Выбери игрушку':'Автомат пуст';
  $('drop').disabled=!idle||!view||s.wallet.tokens<ACTIVE_RULES.clawCost||!d.remaining;
  $('refill').hidden=!IS_SERIES&&d.remaining>0;
  $('refill').disabled=!idle||(!IS_SERIES&&d.remaining>0);
