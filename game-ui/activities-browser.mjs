@@ -1,3 +1,4 @@
+import {playBurger} from './burger-browser.mjs';
 import {chromium,webkit} from 'playwright';
 import {createServer} from 'node:http';
 import {readFile,mkdir} from 'node:fs/promises';
@@ -136,6 +137,8 @@ try{for(const [name,type] of [['chromium',chromium],['webkit',webkit]]){
   const freshCtx=await browser.newContext({viewport:{width:320,height:568},hasTouch:true,isMobile:true});
   const f=await freshCtx.newPage();await f.goto(origin+'/');await f.waitForFunction(()=>document.body.dataset.ready==='true');await f.locator('#income-create').tap();
   await f.waitForFunction(()=>document.getElementById('game-coins').textContent==='50'&&!document.getElementById('activity-start-sort').disabled);
-  assert.equal(await f.locator('#game-tokens').textContent(),'10');await freshCtx.close();
+  assert.equal(await f.locator('#game-tokens').textContent(),'10');
+  await playBurger(f);
+  await freshCtx.close();
  }finally{await browser.close()}
 }}finally{await new Promise(r=>server.close(r))}

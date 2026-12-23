@@ -1,3 +1,4 @@
+import {createBurgerPanel} from './burger-panel.mjs';
 // I5: light, accessible DOM games. All game state/rewards are authoritative.
 const $=id=>document.getElementById(id);
 const motifs=[['●','Круг'],['◆','Ромб'],['★','Звезда'],['♥','Сердце'],['☾','Месяц'],['✿','Цветок']];
@@ -6,6 +7,7 @@ function el(tag,cls,value){const e=document.createElement(tag);if(cls)e.classNam
 export function createActivitiesPanel({perform,createProfile}){
  let v=null,locked=true,busy=false,selected=null,roundKey=null;
  const dialog=$('activity-dialog'),grid=$('activity-grid'),bins=$('activity-bins');
+ const burger=createBurgerPanel();
  const active=()=>v?.activities.active??null;
  const message=t=>{$('activity-message').textContent=t};
  function send(type,extra={}){
@@ -79,11 +81,12 @@ export function createActivitiesPanel({perform,createProfile}){
   giftStatus('income-coins',v?.income.reserve.coins,'+10 монет');
   giftStatus('income-tokens',v?.income.reserve.tokens,'+2 жетона');
   const r=active(),completed=v?.activities.completed;
+  burger.bind(v?.profileId,locked||!!r);
   $('activity-start-pairs').disabled=locked||!!r;$('activity-start-sort').disabled=locked||!!r;
   $('activity-resume').hidden=!r;$('activity-resume').disabled=locked;
   $('activity-resume').textContent=r?'Продолжить: '+title(r.kind)+' ('+r.done+'/'+r.total+')':'Продолжить';
-  $('activity-total').textContent=completed?'Завершено раундов: '+(completed.pairs+completed.sort):'Две бесплатные игры';
-  const tasks=[['Забрать ежедневный подарок',!!v?.income.daily.claimed],['Закончить любой бесплатный раунд',!!completed&&(completed.pairs+completed.sort>0)],['Поставить игрушку на полку',!!v?.room.layout.placements.length]];
+  $('activity-total').textContent=completed?'Раундов в парах и сортировке: '+(completed.pairs+completed.sort):'Три бесплатные игры';
+  const tasks=[['Забрать ежедневный подарок',!!v?.income.daily.claimed],['Сыграть в пары или сортировку',!!completed&&(completed.pairs+completed.sort>0)],['Поставить игрушку на полку',!!v?.room.layout.placements.length]];
   $('income-guide').replaceChildren(...tasks.map(([t,done])=>el('li',done?'done':'',(done?'✓ ':'◇ ')+t)));
   renderRound();
  }

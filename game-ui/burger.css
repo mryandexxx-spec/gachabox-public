@@ -1,0 +1,81 @@
+#activity-start-burger {
+  width:100%; display:flex; align-items:center; text-align:left; gap:12px;
+  margin-top:8px; padding:8px 13px; border:1px solid #a2caca;
+  background:linear-gradient(115deg,#ddf5f2,#fff6e2); border-radius:15px;
+}
+#activity-start-burger svg {width:53px; flex:none}
+#activity-start-burger strong {display:block; font-size:15px}
+#activity-start-burger small {display:block; margin-top:3px; font-size:11px; font-weight:500}
+#activity-start-burger b {margin-left:auto; color:#397577; font-size:22px}
+#burger {
+  --ink:#184853; --mint:#087c76;
+  width:min(100vw,470px); height:min(100dvh,920px); max-width:none; max-height:none;
+  padding:0; border:0; border-radius:24px; margin:auto; overflow:hidden;
+  color:var(--ink); background:#fff8e9; box-shadow:0 12px 80px #17374250;
+  font:600 14px/1.25 ui-rounded,"Avenir Next",system-ui,sans-serif;
+  user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent;
+}
+#burger[open] {display:flex; flex-direction:column}
+#burger::backdrop {background:#143f50a8}
+#burger button {border:none; font:inherit; color:inherit; cursor:pointer; padding:0; touch-action:manipulation; min-height:0}
+#burger button:focus-visible {outline:3px solid #ed8236; outline-offset:-3px}
+#burger .b-head {display:flex; align-items:center; justify-content:space-between; padding:calc(10px + env(safe-area-inset-top)) 14px 8px}
+#burger h2 {margin:0; line-height:1.1; font-family:inherit; font-weight:900; font-size:clamp(18px,5.6vw,24px); letter-spacing:-.7px; color:inherit}
+#burger .b-icon {display:grid; place-items:center; width:42px; height:42px; background:#f7ecd5; border-radius:50%}
+.b-head svg {width:22px; height:22px; stroke:currentColor; stroke-width:2.4; fill:none; stroke-linecap:round; stroke-linejoin:round}
+.b-stats {display:flex; margin:4px 12px 12px; font-variant-numeric:tabular-nums; align-items:center}
+.b-stats div {flex:1; text-align:center; font-size:10px; text-transform:uppercase; letter-spacing:1px; color:#567279}
+.b-stats div+div {border-left:1px solid #e3d9c5}
+.b-stats b {display:block; margin-top:1px; color:var(--ink); font-size:21px; letter-spacing:0; line-height:1.15; font-weight:900}
+.b-stats div:nth-child(2) b {color:#b35128}
+.b-scene {position:relative; flex:auto; min-height:0; overflow:hidden; background:linear-gradient(#8ad5e2,#e3f7ef 48%,#fff5cf 80%); isolation:isolate}
+.b-scene::before {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(90deg,transparent 12%,#fffbeb 12% 14.75%,transparent 14.75% 85%,#fffbeb 85% 88%,transparent 88%), radial-gradient(ellipse at 40% 55%,#fffef3bb,transparent 58%),
+    linear-gradient(120deg,transparent 20%,#fff3 20% 27%,transparent 27% 29%,#fff3 29% 31%,transparent 31% 70%,#fff3 70% 75%,transparent 75%);
+}
+.b-scene::after {content:""; position:absolute; inset:0 0 auto; height:30px; pointer-events:none; filter:drop-shadow(0 5px 2px #26667130);
+ background:radial-gradient(25% 100% at 25% 0,#f27360 97%,transparent 100%) 0 12px/20% 18px repeat-x,
+ radial-gradient(25% 100% at 25% 0,#fff5d8 97%,transparent 100%) 12.5% 12px/20% 18px repeat-x,
+ linear-gradient(90deg,#ff8e74 50%,#fffbe5 50%) 0 0/20% 13px repeat-x}
+.b-sky {position:absolute; width:100%; top:34%; opacity:.68}
+.b-cafe {position:absolute; bottom:0; left:0; right:0}
+.b-cafe svg {display:block; width:100%}
+#burger .b-board {position:absolute; inset:0; opacity:1; display:block; width:100%; height:100%; background:none; border-radius:0}
+.b-board svg {display:block; width:100%; height:100%; pointer-events:none}
+.b-label {position:absolute; top:40px; left:0; right:0; display:flex; justify-content:center; pointer-events:none}
+.b-label div {padding:6px 13px; border-radius:20px; font-size:13px; color:#225961; background:#fffdf1ed; box-shadow:0 2px 0 #33879424}
+.b-label b {color:#b24b2c; padding-right:8px}
+.b-float {position:absolute; left:0; right:0; text-align:center; font-size:23px; font-weight:900; color:#075d56; text-shadow:0 2px 0 #fff,0 -2px 0 white,2px 0 0 white,-2px 0 0 white; pointer-events:none}
+.b-footer {padding:12px 19px calc(17px + env(safe-area-inset-bottom)); text-align:center; box-shadow:0 -4px 16px #ab744021; z-index:1}
+.b-footer p {font:inherit; font-size:13px; margin:0 0 10px; color:#456166}
+#burger .b-action {display:flex; width:100%; height:55px; border-radius:17px; align-items:center; justify-content:center; gap:10px; color:white; background:linear-gradient(#11958a,#00756f); box-shadow:inset 0 2px 0 #40bcaa,0 5px 0 #115157,0 7px 10px #19464628; font-weight:850; font-size:19px}
+#burger .b-action:active {transform:translateY(3px); box-shadow:0 2px 0 #115157}
+#burger .b-result {position:absolute; inset:13% 0 auto; text-align:center; pointer-events:none; color:var(--ink)}
+.b-result strong {display:block; font-size:clamp(24px,7vw,34px); font-weight:900; text-shadow:0 3px 0 #fff9dc}
+.b-result span {display:inline-block; margin:8px 0; padding:6px 15px; color:#854619; background:#ffe8a6; box-shadow:0 3px 0 #daa157; border-radius:22px; font-size:17px; font-weight:850}
+@media(max-width:470px),(max-height:920px){#burger {border-radius:0}}
+@media(max-height:680px){
+ #burger .b-head {padding-top:calc(4px + env(safe-area-inset-top));padding-bottom:2px}
+ .b-stats {margin:2px 10px 6px}
+ .b-stats b {font-size:17px}
+ .b-footer {padding:8px 12px calc(11px + env(safe-area-inset-bottom))}
+ .b-footer p {margin-bottom:6px; font-size:12px}
+ #burger .b-action {height:44px}
+ .b-label {top:32px}
+ .b-label div {font-size:12px; padding:4px 11px}
+}
+
+.b-spark {position:absolute; pointer-events:none; width:9px; height:15px; border-radius:3px; z-index:1}
+@media (max-aspect-ratio: 1/2) {.b-label {top:48px}}
+@media (min-aspect-ratio: 3/4) and (max-height:730px) {
+  #burger {width:min(100vw, max(300px, 60dvh))}
+}
+@media(max-height:500px){
+  #burger .b-head {position:absolute; inset:0 6px auto; z-index:2; padding:2px 0}
+  #burger h2,.b-footer p {display:none}
+  .b-stats {margin:4px 50px}
+  .b-label {top:9px}
+  .b-scene::after {display:none}
+  #burger .b-action {height:37px}
+}
