@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "head": "2a5d2a39fa37e6ba3314c8a682ecf8bf26ddcb58",
+  "head": "8e21e71133aa1d45fac2bfc5005277fe1266dbd0",
   "kind": "public-preview",
   "files": {
     "README.txt": {
@@ -464,8 +464,8 @@
       "sha256": "cc7cc7e2f53d5db0235ab2226e85fc6e91655161573b39813b41bb00e5919674"
     },
     "build-meta.json": {
-      "bytes": 2762,
-      "sha256": "8729e381a640b5e357e87755441e7eaae3d696cf886f306f7ec0e177eb28bc6b"
+      "bytes": 2751,
+      "sha256": "d794758f29c7fa0587f5bba435d9d2ef81a701686a0a6cb7ba9c0bcde83a0199"
     },
     "claw-win.css": {
       "bytes": 3347,
@@ -504,8 +504,8 @@
       "sha256": "2826ebb637e3596462d1a354529e56e3bdd15626d78d88c64c04df4fb9a02738"
     },
     "hub.js": {
-      "bytes": 213532,
-      "sha256": "fb7dad26d296112c979e2525375c635f090e19cffe5f5e08e4e8c28059b87e1b"
+      "bytes": 236190,
+      "sha256": "acd023b99f2339b83d302830e15334b6a05e1c69eec9eea4d2215ac6da4bda07"
     },
     "icon.svg": {
       "bytes": 583,
@@ -513,7 +513,7 @@
     },
     "index.html": {
       "bytes": 7953,
-      "sha256": "8169513fe06cc1680010e317910dee619bf75b872656bb092c7570de2e482eca"
+      "sha256": "745b17fc2948fba96488062c6f2125158390bf2163393a244e5fe67760340620"
     },
     "licenses/ORIGINAL-ASSETS.txt": {
       "bytes": 471,
