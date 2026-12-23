@@ -93,14 +93,19 @@ export function createBurgerPanel() {
     const size = kinds.reduce((sum,k) => sum + height[k],height.base);
     // Keep room for the drop. The camera follows the contact plane, even
     // when the first layers have long since left the viewport.
-    const bottom = Math.max(H-71, size + H*(complete() ? .44 : .57));
+    // Pull back for the finished burger. Pan the counter and plate with
+    // the base, so the stack never slides through its support.
+    const scale = complete() ? Math.max(.5, Math.min(1, (H*.6-71)/size)) : 1;
+    const bottom = Math.max(H-71, size*scale + H*(complete() ? .4 : .57));
+    find('cafe').style.transform = `translateY(${(bottom-H+71)*rect.width/400}px)`;
     let y = bottom-height.base;
     let html = first ? '' : layer('base',200,bottom);
     kinds.forEach((kind,i) => {
-      if (y - height[kind] <= H+16) html += layer(kind,200+game.offsets[i]*1.6,y);
+      if (bottom-(bottom-y+height[kind])*scale <= H+16) html += layer(kind,200+game.offsets[i]*1.6,y);
       y -= height[kind];
     });
-    stack.innerHTML = html;
+    stack.innerHTML = scale === 1 ? html :
+      `<g transform="translate(200 ${bottom}) scale(${scale}) translate(-200 ${-bottom})">${html}</g>`;
     from = Math.min(H*.42, Math.max(92 + (complete()?0:height[current()]), H*.29));
     to = y;
     svg.querySelector('path').setAttribute('d',complete() ? '' : `M200 ${from-14}V${to-10}`);
