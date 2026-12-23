@@ -1,0 +1,27 @@
+name: GACHA-06 CLAW-BOX-01 R3A authoritative earned cartons
+on:
+  push:
+    branches:
+      - feat/gacha-06-claw-box
+    paths:
+      - 'blind-box/core/session.mjs'
+      - 'game-core/state.mjs'
+      - 'game-core/economy.mjs'
+      - 'game-series/claw-box.test.mjs'
+      - '.github/workflows/game-claw-box.yml'
+permissions:
+  contents: read
+concurrency:
+  group: claw-box-r3a
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Earned box ledger and targeted backward compatibility
+        run: node --test game-series/claw-box.test.mjs game-series/state.test.mjs game-core/state.test.mjs
